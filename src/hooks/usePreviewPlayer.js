@@ -113,5 +113,8 @@ export function usePreviewPlayer(onEnded) {
     try { localStorage.setItem(VOLUME_KEY, String(v)) } catch { /* sin storage */ }
   }, [])
 
-  return { isPlaying, play, pause, changeTrack, volume, setVolume }
+  // cuánto se escuchó de la preview actual, en milisegundos
+  const getPosition = useCallback(() => (audioRef.current?.currentTime || 0) * 1000, [])
+
+  return { isPlaying, play, pause, changeTrack, volume, setVolume, getPosition }
 }

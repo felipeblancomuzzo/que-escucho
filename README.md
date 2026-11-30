@@ -19,6 +19,35 @@ Abrí la URL que muestra la terminal (termina en `/que-escucho/`).
 1. En GitHub: **Settings → Pages → Source: GitHub Actions** (una sola vez).
 2. Cada `git push` a `main` publica solo el sitio en `https://felipeblancomuzzo.github.io/que-escucho/`.
 
+## Base de datos (Supabase)
+
+Sin configurar nada, la app funciona en **modo demo**: recomendaciones de ejemplo y lo que publiques queda en tu navegador.
+Para activar usuarios, perfiles y recomendaciones compartidas:
+
+1. Creá un proyecto en [supabase.com](https://supabase.com) (región sugerida: South America – São Paulo).
+2. En **SQL Editor**, pegá todo `supabase/migrations/0001_init.sql` y tocá **Run**. Crea las tablas, las reglas de seguridad y los grupos iniciales.
+3. En **Authentication → URL Configuration**:
+   - *Site URL*: `https://felipeblancomuzzo.github.io/que-escucho/`
+   - *Redirect URLs*: agregá también `http://localhost:5173/que-escucho/`
+4. En **Project Settings → API** copiá la *Project URL* y la *anon public key*:
+   - Para tu compu: copiá `.env.example` como `.env.local` y pegalas ahí. Reiniciá `npm run dev`.
+   - Para GitHub Pages: en el repo, **Settings → Secrets and variables → Actions → Variables**, creá `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`.
+
+Las dos claves son públicas: lo que protege los datos son las reglas RLS de la base.
+
+### Tablas
+
+| Tabla | Qué guarda |
+|---|---|
+| `profiles` | @usuario, nombre y avatar de cada persona (se crea sola al registrarse) |
+| `songs` | datos de iTunes de cada tema recomendado |
+| `recommendations` | canción + nota + momento + grupo de cada recomendación |
+| `likes` | likes a recomendaciones |
+| `follows` | quién sigue a quién |
+| `groups`, `group_members` | grupos (comunidades) y sus miembros |
+| `plays` | escuchas, para armar un feed que no repita |
+| `recommendation_cards` (vista) | todo lo anterior junto, listo para mostrar |
+
 ## Estructura
 ```
 src/
@@ -37,6 +66,8 @@ src/
     useNavigationInput.js      teclado, ruedita/trackpad y swipe
     useDelayedSwap.js          transición de salida/entrada de textos
   services/itunes.js           búsqueda en iTunes
+  services/db.js               lecturas y escrituras en Supabase
+  lib/supabase.js              conexión con Supabase (o modo demo si no hay claves)
   data/seed.js                 comunidades y recomendaciones de ejemplo
   styles/global.css            estilos
 ```
