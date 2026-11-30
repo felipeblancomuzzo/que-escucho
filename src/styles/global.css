@@ -364,19 +364,6 @@ select.input {
 }
 @keyframes draw { to { stroke-dashoffset: 0; } }
 
-/* ---------- Placa de cine entre canciones ---------- */
-.title-card {
-  position: fixed; inset: 0; z-index: 35; display: grid; place-items: center; pointer-events: none;
-  background: var(--bg); opacity: 0; transition: opacity 0.45s ease;
-}
-.title-card.show { opacity: 1; transition: none; } /* aparece de golpe, como un corte de cine */
-.tc-inner { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; padding: 0 24px; }
-.tc-title {
-  font-family: 'Anton', sans-serif; font-size: clamp(26px, 3.4vw, 40px); letter-spacing: 0.14em;
-  text-transform: uppercase; color: var(--ink); line-height: 1.05;
-}
-.tc-small { font-size: 10px; font-weight: 600; letter-spacing: 0.28em; text-transform: uppercase; color: var(--muted); }
-
 @media (prefers-reduced-motion: reduce) {
   .marked path { animation: none; stroke-dashoffset: 0; }
   .disc-note { animation: none; opacity: 1; }
