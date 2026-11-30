@@ -10,7 +10,15 @@ function offsetOf(i, index, total) {
   return o
 }
 
+const EDGE_LAYERS = [0, 1, 2, 3, 4, 5, 6, 7]
 const SIDE_SCALE = 0.48 // los discos de los costados miden menos de la mitad que el del medio
+
+// desfase estable por disco para que cada uno flote a su propio ritmo
+function floatDelay(id) {
+  let h = 0
+  for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) % 1000
+  return -(h / 1000) * 7
+}
 
 function Vinyl({ rec, offset, size, isMobile, spinRef, onClick }) {
   const [loaded, setLoaded] = useState(false)
@@ -19,20 +27,30 @@ function Vinyl({ rec, offset, size, isMobile, spinRef, onClick }) {
   const scale = a === 0 ? 1 : SIDE_SCALE
   const x = offset * size * (isMobile ? 0.86 : 0.8)
   const y = a === 0 ? 0 : -size * 0.16
-  const rotY = a === 0 ? -8 : -8 - offset * 34
-  const rotZ = a === 0 ? -3 : -3 - offset * 6
+  const rotX = a === 0 ? 10 : 22
+  const rotY = a === 0 ? -8 : -8 - offset * 46
+  const rotZ = a === 0 ? -3 : -3 - offset * 8
 
   return (
     <div
       className={`disc ${a !== 0 ? 'side' : ''}`}
       onClick={onClick}
       style={{
-        transform: `translate3d(${x}px,${y}px,${-a * 40}px) rotateX(10deg) rotateY(${rotY}deg) rotateZ(${rotZ}deg) scale(${scale})`,
+        transform: `translate3d(${x}px,${y}px,${-a * 40}px) rotateX(${rotX}deg) rotateY(${rotY}deg) rotateZ(${rotZ}deg) scale(${scale})`,
         opacity: a <= 1 ? 1 : 0,
         zIndex: 10 - a,
         pointerEvents: a <= 1 ? 'auto' : 'none',
       }}
     >
+      <div className="body" style={{ animationDelay: `${floatDelay(rec.id)}s` }}>
+        {/* grosor del vinilo: capas apiladas hacia atrás */}
+        {EDGE_LAYERS.map((i) => (
+          <div
+            key={i}
+            className={`edge ${i === EDGE_LAYERS.length - 1 ? 'last' : ''}`}
+            style={{ transform: `translateZ(${-(i + 1) * size * 0.0042}px)` }}
+          />
+        ))}
       <div className="face">
         <div className="spin" ref={spinRef}>
           <img src={rec.art} alt="" className={loaded ? 'on' : ''} onLoad={() => setLoaded(true)} />
@@ -40,6 +58,7 @@ function Vinyl({ rec, offset, size, isMobile, spinRef, onClick }) {
         </div>
         <div className="sheen" />
         <div className="hub" />
+      </div>
       </div>
     </div>
   )

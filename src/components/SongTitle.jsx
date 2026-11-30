@@ -44,19 +44,38 @@ export default function SongTitle({ text }) {
   const [shown, setShown] = useState(text)
   const [phase, setPhase] = useState('in') // in | out | enter
   const [width, setWidth] = useState(0)
-  const [fontsReady, setFontsReady] = useState(false)
+  const [fontsVersion, setFontsVersion] = useState(0) // sube cada vez que termina de cargar una fuente
   const [layout, setLayout] = useState({ lines: [text], size: 60 })
 
   useEffect(() => {
     const ro = new ResizeObserver(([e]) => setWidth(e.contentRect.width))
     ro.observe(ref.current)
-    document.fonts?.ready.then(() => setFontsReady(true))
-    return () => ro.disconnect()
+    // cuando termina de cargar Anton, volvemos a medir (antes se medía con otra fuente)
+    const onFonts = () => setFontsVersion((v) => v + 1)
+    document.fonts?.ready.then(onFonts)
+    document.fonts?.addEventListener('loadingdone', onFonts)
+    return () => {
+      ro.disconnect()
+      document.fonts?.removeEventListener('loadingdone', onFonts)
+    }
   }, [])
 
+  // 1) cálculo estimado con canvas
   useLayoutEffect(() => {
     setLayout(fit(shown, width))
-  }, [shown, width, fontsReady])
+  }, [shown, width, fontsVersion])
+
+  // 2) corrección con el título ya dibujado: como cada letra va en su propio <span>
+  //    se pierde el kerning y el texto real puede quedar un poco más ancho que lo medido.
+  //    Si se pasa del ancho, lo achicamos lo justo para que no se corte.
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el || !width) return
+    const widest = Math.max(...[...el.querySelectorAll('.ln')].map((l) => l.scrollWidth))
+    if (widest > width + 0.5) {
+      setLayout((l) => ({ ...l, size: l.size * (width / widest) * 0.99 }))
+    }
+  }, [layout, width])
 
   useEffect(() => {
     if (text === shown) return
