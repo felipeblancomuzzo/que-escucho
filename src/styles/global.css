@@ -152,6 +152,8 @@ body::after {
   font-family: 'Anton', sans-serif; font-weight: 400; text-transform: uppercase; color: var(--accent); line-height: 0.86;
   white-space: nowrap; overflow: hidden; transition: color 1s ease; padding-top: 0.04em; min-height: 0.9em;
   position: relative; z-index: 25; margin-top: -0.34em; pointer-events: none;
+  /* como tinta impresa sobre una foto: sobre el fondo se ve el color normal, sobre el disco se mezcla con la tapa */
+  mix-blend-mode: multiply;
 }
 .title .ln {
   display: block; width: max-content; overflow: hidden;
