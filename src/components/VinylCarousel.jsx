@@ -10,22 +10,24 @@ function offsetOf(i, index, total) {
   return o
 }
 
+const SIDE_SCALE = 0.48 // los discos de los costados miden menos de la mitad que el del medio
+
 function Vinyl({ rec, offset, size, isMobile, spinRef, onClick }) {
   const [loaded, setLoaded] = useState(false)
   const a = Math.abs(offset)
-  // como en MONO: todos inclinados en 3D, los de los costados más girados y hacia atrás
-  const x = offset * size * (isMobile ? 1.02 : 1.04)
-  const y = a * size * 0.03
-  const z = -a * size * 0.45
-  const rotY = -14 - offset * 30
-  const rotZ = -4 - offset * 4
+  // el del medio grande y casi de frente; los de los costados chicos, más girados y un poco más arriba
+  const scale = a === 0 ? 1 : SIDE_SCALE
+  const x = offset * size * (isMobile ? 0.86 : 0.8)
+  const y = a === 0 ? 0 : -size * 0.16
+  const rotY = a === 0 ? -8 : -8 - offset * 34
+  const rotZ = a === 0 ? -3 : -3 - offset * 6
 
   return (
     <div
       className={`disc ${a !== 0 ? 'side' : ''}`}
       onClick={onClick}
       style={{
-        transform: `translate3d(${x}px,${y}px,${z}px) rotateX(12deg) rotateY(${rotY}deg) rotateZ(${rotZ}deg)`,
+        transform: `translate3d(${x}px,${y}px,${-a * 40}px) rotateX(10deg) rotateY(${rotY}deg) rotateZ(${rotZ}deg) scale(${scale})`,
         opacity: a <= 1 ? 1 : 0,
         zIndex: 10 - a,
         pointerEvents: a <= 1 ? 'auto' : 'none',
@@ -47,7 +49,7 @@ function Vinyl({ rec, offset, size, isMobile, spinRef, onClick }) {
  * Carrusel 3D de vinilos con la tapa del álbum.
  * El del medio gira mientras suena, con arranque y frenado suaves.
  */
-export default function VinylCarousel({ stageRef, items, index, spinning, unlocked, onSelect, onToggle, onStart }) {
+export default function VinylCarousel({ stageRef, items, index, spinning, unlocked, onSelect, onToggle, onStart, onPrev, onNext }) {
   const [box, setBox] = useState({ w: 0, h: 0 })
   const spinEls = useRef(new Map())   // id → elemento que gira
   const angles = useRef(new Map())    // id → ángulo actual de cada disco
@@ -93,7 +95,7 @@ export default function VinylCarousel({ stageRef, items, index, spinning, unlock
 
   const isMobile = box.w < 700
   const vw = typeof window !== 'undefined' ? window.innerWidth : 1200
-  const size = Math.max(170, Math.min(box.h * 0.86, vw * (isMobile ? 0.72 : 0.36)))
+  const size = Math.max(200, Math.min(box.h * 0.96, vw * (isMobile ? 0.8 : 0.46)))
 
   return (
     <main className="stage" ref={stageRef} style={{ '--d': `${size}px` }}>
@@ -122,6 +124,17 @@ export default function VinylCarousel({ stageRef, items, index, spinning, unlock
           />
         )
       })}
+
+      {items.length > 1 && (
+        <>
+          <button className="side-arrow prev" onClick={onPrev} aria-label="Recomendación anterior">
+            <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          </button>
+          <button className="side-arrow next" onClick={onNext} aria-label="Recomendación siguiente">
+            <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          </button>
+        </>
+      )}
 
       {items.length > 0 && (
         <button className={`start ${unlocked ? 'hide' : ''}`} onClick={(e) => { e.stopPropagation(); onStart() }}>

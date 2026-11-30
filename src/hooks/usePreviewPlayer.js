@@ -2,14 +2,16 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
-// Sube o baja el volumen de a poco (en iOS el volumen no se puede cambiar: ahí solo corta)
+// Sube o baja el volumen de a poco (en iOS el volumen no se puede cambiar: ahí solo corta).
+// `to` puede ser una función, para seguir el volumen elegido aunque lo muevan durante el fundido.
 function fade(audio, to, ms) {
   return new Promise((resolve) => {
     const from = audio.volume
     const start = performance.now()
     function step(now) {
       const k = Math.min(1, (now - start) / ms)
-      try { audio.volume = from + (to - from) * k } catch { /* iOS */ }
+      const target = typeof to === 'function' ? to() : to
+      try { audio.volume = from + (target - from) * k } catch { /* iOS */ }
       if (k < 1) requestAnimationFrame(step)
       else resolve()
     }
@@ -21,8 +23,18 @@ function fade(audio, to, ms) {
  * Maneja la preview de 30 s: cambio de tema con fundido, play/pausa y aviso al terminar.
  * onEnded se llama cuando termina la preview (lo usamos para pasar a la siguiente).
  */
+const VOLUME_KEY = 'qe_volume'
+function loadVolume() {
+  try {
+    const v = parseFloat(localStorage.getItem(VOLUME_KEY))
+    return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.8
+  } catch { return 0.8 }
+}
+
 export function usePreviewPlayer(onEnded) {
   const audioRef = useRef(null)
+  const [volume, setVolumeState] = useState(loadVolume)
+  const volumeRef = useRef(volume)
   const seqRef = useRef(0)            // invalida cambios de tema viejos si el usuario navega rápido
   const onEndedRef = useRef(onEnded)
   const [isPlaying, setIsPlaying] = useState(false)
@@ -55,7 +67,7 @@ export function usePreviewPlayer(onEnded) {
     try {
       audio.volume = 0
       await audio.play()
-      fade(audio, 1, 600)
+      fade(audio, () => volumeRef.current, 600)
       return true
     } catch {
       return false
@@ -90,5 +102,16 @@ export function usePreviewPlayer(onEnded) {
     return play()
   }, [play])
 
-  return { isPlaying, play, pause, changeTrack }
+  // volumen elegido por el usuario (0 a 1), se recuerda en este navegador
+  const setVolume = useCallback((v) => {
+    volumeRef.current = v
+    setVolumeState(v)
+    const audio = audioRef.current
+    if (!audio.paused) {
+      try { audio.volume = v } catch { /* iOS */ }
+    }
+    try { localStorage.setItem(VOLUME_KEY, String(v)) } catch { /* sin storage */ }
+  }, [])
+
+  return { isPlaying, play, pause, changeTrack, volume, setVolume }
 }

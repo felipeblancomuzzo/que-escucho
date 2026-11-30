@@ -2,32 +2,45 @@ import { useDelayedSwap } from '../hooks/useDelayedSwap'
 
 const pad = (n) => String(n).padStart(2, '0')
 
-export default function Controls({ index, total, isPlaying, moment, onPrev, onNext, onToggle }) {
+function VolumeIcon({ volume }) {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M2 6h2.5L8 3v10L4.5 10H2z" fill="currentColor" />
+      {volume > 0 && <path d="M10.5 5.5a3.5 3.5 0 0 1 0 5" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />}
+      {volume > 0.5 && <path d="M12.3 3.6a6 6 0 0 1 0 8.8" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />}
+      {volume === 0 && <path d="M11 6l4 4M15 6l-4 4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />}
+    </svg>
+  )
+}
+
+/** Fila chica arriba del título: número de tema, play/pausa, momento y volumen */
+export default function Controls({ index, total, isPlaying, moment, volume, onToggle, onVolume }) {
   const [shownMoment, isOut] = useDelayedSwap(moment)
 
   return (
     <div className="controls">
-      <div className="count">
-        {total > 0 && <><b>{pad(index + 1)}</b> / {pad(total)}</>}
+      <div className="controls-left">
+        <span className="count">{total > 0 && <><b>{pad(index + 1)}</b> / {pad(total)}</>}</span>
+        <button className="play-toggle" onClick={onToggle} aria-label={isPlaying ? 'Pausar' : 'Reproducir'}>
+          {isPlaying ? 'Pausa' : 'Play'}
+        </button>
+        <span className={`moment fade ${isOut ? 'out' : ''}`}>{shownMoment}</span>
       </div>
 
-      <div className="bar">
-        <button className="ctl" onClick={onPrev} aria-label="Recomendación anterior">
-          <svg viewBox="0 0 16 16"><path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      <label className="volume" style={{ '--vol': `${volume * 100}%` }}>
+        <button
+          className="vol-icon"
+          onClick={() => onVolume(volume > 0 ? 0 : 0.8)}
+          aria-label={volume > 0 ? 'Silenciar' : 'Activar sonido'}
+        >
+          <VolumeIcon volume={volume} />
         </button>
-        <button className="ctl" onClick={onToggle} aria-label={isPlaying ? 'Pausar' : 'Reproducir'}>
-          <svg viewBox="0 0 16 16">
-            {isPlaying
-              ? <path d="M5 3h2v10H5zM9 3h2v10H9z" fill="currentColor" />
-              : <path d="M5 3l8 5-8 5z" fill="currentColor" />}
-          </svg>
-        </button>
-        <button className="ctl" onClick={onNext} aria-label="Recomendación siguiente">
-          <svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-        </button>
-      </div>
-
-      <div className={`moment fade ${isOut ? 'out' : ''}`}>{shownMoment}</div>
+        <input
+          type="range" min="0" max="1" step="0.01" value={volume}
+          onChange={(e) => onVolume(parseFloat(e.target.value))}
+          aria-label="Volumen"
+        />
+      </label>
     </div>
   )
 }

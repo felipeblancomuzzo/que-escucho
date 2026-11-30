@@ -14,18 +14,13 @@ function rgbToHsl(r, g, b) {
   return [h, s, l]
 }
 
-/**
- * Saca el color dominante de la tapa y lo aplica a toda la página:
- * --accent para el título/artista y --bg para un fondo suave del mismo tono.
- */
-export function useAlbumColor(imageUrl) {
-  useEffect(() => {
-    if (!imageUrl) return
-    let cancelled = false
+// Lee los píxeles de una imagen chiquita (24x24) y devuelve el color dominante en HSL.
+// Si el servidor de la imagen no permite leerla (CORS), devuelve null.
+function sample(url) {
+  return new Promise((resolve) => {
     const img = new Image()
     img.crossOrigin = 'anonymous'
     img.onload = () => {
-      if (cancelled) return
       try {
         const canvas = document.createElement('canvas')
         canvas.width = canvas.height = 24
@@ -38,17 +33,42 @@ export function useAlbumColor(imageUrl) {
           const w = (Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2])) / 255 + 0.03
           r += d[i] * w; g += d[i + 1] * w; b += d[i + 2] * w; n += w
         }
-        const [h, s] = rgbToHsl(r / n, g / n, b / n)
-        const gray = s < 0.12
-        const accent = gray ? 'hsl(222 45% 40%)' : `hsl(${h.toFixed(0)} ${Math.max(45, Math.min(70, s * 100)).toFixed(0)}% 38%)`
-        const bg = gray ? '#eee9df' : `hsl(${h.toFixed(0)} 28% 92%)`
-        document.documentElement.style.setProperty('--accent', accent)
-        document.documentElement.style.setProperty('--bg', bg)
+        resolve(rgbToHsl(r / n, g / n, b / n))
       } catch {
-        // la imagen no deja leer sus píxeles: queda la paleta por defecto
+        resolve(null)
       }
     }
-    img.src = imageUrl
+    img.onerror = () => resolve(null)
+    img.src = url
+  })
+}
+
+/**
+ * Saca el color dominante de la tapa y lo aplica a toda la página:
+ * --accent para el título/artista y --bg para un fondo suave del mismo tono.
+ * Primero prueba leer la tapa directo; si iTunes no lo permite, usa una copia
+ * chiquita a través de wsrv.nl (un servicio gratuito de imágenes que sí lo permite).
+ */
+export function useAlbumColor(imageUrl) {
+  useEffect(() => {
+    if (!imageUrl) return
+    let cancelled = false
+
+    ;(async () => {
+      let hsl = await sample(imageUrl)
+      if (!hsl && !imageUrl.startsWith('data:')) {
+        hsl = await sample(`https://wsrv.nl/?url=${encodeURIComponent(imageUrl)}&w=24&h=24`)
+      }
+      if (cancelled || !hsl) return
+      const [h, s] = hsl
+      const gray = s < 0.12
+      const hue = h.toFixed(0)
+      const sat = Math.max(45, Math.min(72, s * 100)).toFixed(0)
+      const root = document.documentElement.style
+      root.setProperty('--accent', gray ? 'hsl(30 6% 14%)' : `hsl(${hue} ${sat}% 36%)`)
+      root.setProperty('--bg', gray ? '#eee9df' : `hsl(${hue} 30% 91%)`)
+    })()
+
     return () => { cancelled = true }
   }, [imageUrl])
 }
