@@ -148,6 +148,16 @@ export default function App() {
     <div className="app">
       <Header communities={COMMUNITIES} filter={filter} onFilter={changeFilter} onRecommend={openSheet} />
 
+      <Controls
+        index={index}
+        total={list.length}
+        isPlaying={player.isPlaying}
+        moment={current?.moment ?? ''}
+        volume={player.volume}
+        onToggle={toggle}
+        onVolume={player.setVolume}
+      />
+
       <VinylCarousel
         stageRef={stageRef}
         items={list}
@@ -157,16 +167,8 @@ export default function App() {
         onSelect={(i) => { unlock(); setIndex(i) }}
         onToggle={toggle}
         onStart={start}
-      />
-
-      <Controls
-        index={index}
-        total={list.length}
-        isPlaying={player.isPlaying}
-        moment={current?.moment ?? ''}
         onPrev={goPrev}
         onNext={goNext}
-        onToggle={toggle}
       />
 
       <SongTitle text={current?.title ?? ''} />
