@@ -212,6 +212,11 @@ body::after {
   background-repeat: no-repeat;
   -webkit-background-clip: text;
   background-clip: text;
+  /* la imagen solo se pinta dentro de la caja de cada letra, y en Anton las curvas
+     (O, S, ?) sobresalen un poco: agrandamos la caja con padding y lo compensamos
+     con margen negativo, así la letra no se mueve pero no se corta */
+  padding: 0.16em 0.06em;
+  margin: -0.16em -0.06em;
 }
 .title.has-art { filter: saturate(1.15) contrast(1.08); }
 
