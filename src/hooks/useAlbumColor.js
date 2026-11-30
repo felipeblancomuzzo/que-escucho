@@ -125,7 +125,7 @@ function pickColors(palette) {
     const [mh, ms] = rgbToHsl(main)
     accent = hslToRgb([mh, Math.max(ms, 0.5), luminance(bg) > 0.4 ? 0.3 : 0.75])
   }
-  return { bg, ink, accent, risk }
+  return { bg, ink, accent }
 }
 
 /**
@@ -146,11 +146,7 @@ export function useAlbumColor(imageUrl) {
         palette = await readPalette(`https://wsrv.nl/?url=${encodeURIComponent(imageUrl)}&w=${SIZE}&h=${SIZE}`)
       }
       if (cancelled || !palette?.length) return
-      const { bg, ink, accent, risk } = pickColors(palette)
-      // si con el mejor fondo igual se perdería una parte visible de la tapa (más del 8%, como en
-      // las tapas en blanco y negro), el título va en color liso en vez de con la imagen adentro.
-      // Las tapas que quedan bien rondan entre 0% y 3%.
-      document.documentElement.dataset.titleMode = risk > 0.08 ? 'solid' : 'image'
+      const { bg, ink, accent } = pickColors(palette)
       const root = document.documentElement.style
       root.setProperty('--bg', css(bg))
       root.setProperty('--ink', css(ink))

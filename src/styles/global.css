@@ -218,9 +218,6 @@ body::after {
   padding: 0.16em 0.06em;
   margin: -0.16em -0.06em;
 }
-/* tapas que se perderían con cualquier fondo (por ejemplo, blanco y negro): título en color liso */
-html[data-title-mode='solid'] .title.has-art .ch { color: var(--accent); background-image: none; }
-html[data-title-mode='solid'] .title.has-art { filter: none; }
 .title.has-art { filter: saturate(1.15) contrast(1.08); }
 
 .title.out .ch { transform: translateY(-135%); transition-duration: 0.45s; }
