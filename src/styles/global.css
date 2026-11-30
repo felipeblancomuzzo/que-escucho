@@ -6,6 +6,7 @@
   --accent: #3d58a8;            /* lo reemplaza el color de la tapa */
   --ease: cubic-bezier(0.75, 0, 0.18, 1);
   --d: 420px;                   /* tamaño del disco central, lo calcula el carrusel */
+  --stretch: 1.45;              /* cuánto se estiran en vertical el título y el artista (estilo póster) */
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -152,7 +153,12 @@ body::after {
   white-space: nowrap; overflow: hidden; transition: color 1s ease; padding-top: 0.04em; min-height: 0.9em;
   position: relative; z-index: 25; margin-top: -0.34em; pointer-events: none;
 }
-.title .ln { display: block; width: max-content; overflow: hidden; }
+.title .ln {
+  display: block; width: max-content; overflow: hidden;
+  /* letras altas y finitas: se estira solo en vertical, y el margen compensa el alto extra */
+  transform: scaleY(var(--stretch)); transform-origin: top left;
+  margin-bottom: calc((var(--stretch) - 1) * 0.86em);
+}
 .title .ch { display: inline-block; transform: translateY(0); transition: transform 0.75s var(--ease); }
 .title.out .ch { transform: translateY(-108%); transition-duration: 0.45s; }
 .title .ch.below { transform: translateY(108%); transition: none; }
@@ -171,6 +177,7 @@ body::after {
 .artist {
   font-family: 'Anton', sans-serif; text-transform: uppercase; color: var(--accent); font-size: clamp(24px, 4.2vh, 40px);
   line-height: 1; text-align: right; white-space: nowrap; transition: color 1s;
+  transform: scaleY(var(--stretch)); transform-origin: top right; margin-bottom: calc((var(--stretch) - 1) * 1em);
 }
 .fade { transition: opacity 0.45s ease, transform 0.6s var(--ease); }
 .fade.out { opacity: 0; transform: translateY(8px); }
