@@ -66,7 +66,7 @@ export function useAlbumColor(imageUrl) {
       const sat = Math.max(45, Math.min(72, s * 100)).toFixed(0)
       const root = document.documentElement.style
       root.setProperty('--accent', gray ? 'hsl(30 6% 14%)' : `hsl(${hue} ${sat}% 36%)`)
-      root.setProperty('--bg', gray ? '#eee9df' : `hsl(${hue} 30% 91%)`)
+      root.setProperty('--bg', gray ? '#f8f7f4' : `hsl(${hue} 35% 97%)`)  // casi blanco, apenas teñido
     })()
 
     return () => { cancelled = true }
