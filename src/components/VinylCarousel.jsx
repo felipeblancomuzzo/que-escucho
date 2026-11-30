@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import DiscNotes from './DiscNotes'
 
 const RPM_33 = 200 // grados por segundo
 
@@ -54,6 +55,8 @@ function Vinyl({ rec, offset, size, isMobile, spinRef, onClick }) {
       <div className="face">
         <div className="spin" ref={spinRef}>
           <img src={rec.art} alt="" className={loaded ? 'on' : ''} onLoad={() => setLoaded(true)} />
+          {/* textura de impresión: trama de puntos y papel, como si la tapa estuviera impresa */}
+          <div className="print" />
           <div className="grooves" />
         </div>
         <div className="sheen" />
@@ -68,7 +71,7 @@ function Vinyl({ rec, offset, size, isMobile, spinRef, onClick }) {
  * Carrusel 3D de vinilos con la tapa del álbum.
  * El del medio gira mientras suena, con arranque y frenado suaves.
  */
-export default function VinylCarousel({ stageRef, items, index, spinning, unlocked, onSelect, onToggle, onStart, onPrev, onNext }) {
+export default function VinylCarousel({ stageRef, items, index, spinning, unlocked, onSelect, onToggle, onStart, onPrev, onNext, notes = [] }) {
   const [box, setBox] = useState({ w: 0, h: 0 })
   const spinEls = useRef(new Map())   // id → elemento que gira
   const angles = useRef(new Map())    // id → ángulo actual de cada disco
@@ -143,6 +146,12 @@ export default function VinylCarousel({ stageRef, items, index, spinning, unlock
           />
         )
       })}
+
+      {items[index] && notes.length > 0 && (
+        <div className="notes-layer">
+          <DiscNotes notes={notes} songKey={items[index].id} />
+        </div>
+      )}
 
       {items.length > 1 && (
         <>

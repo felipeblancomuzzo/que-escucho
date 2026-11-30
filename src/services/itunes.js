@@ -42,6 +42,8 @@ export async function searchSongs(term, limit = 8) {
       artist: r.artistName,
       album: r.collectionName,
       genre: r.primaryGenreName,
+      year: r.releaseDate ? r.releaseDate.slice(0, 4) : null,
+      durationMs: r.trackTimeMillis ?? null,
       preview: r.previewUrl,
       art: (r.artworkUrl100 || '').replace('100x100bb', '600x600bb'),
       thumb: r.artworkUrl100,

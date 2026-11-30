@@ -1,4 +1,5 @@
 import { useDelayedSwap } from '../hooks/useDelayedSwap'
+import MarkedNote from './MarkedNote'
 
 /** Fila de abajo: por qué la recomienda, comunidad y artista */
 export default function RecommendationInfo({ rec, message }) {
@@ -23,7 +24,8 @@ export default function RecommendationInfo({ rec, message }) {
           <div className="icon"><i /></div>
           <div>
             <div className="k">Por qué la recomienda {shown.user}</div>
-            <div className="v">“{shown.note}”</div>
+            {/* key: al cambiar de canción el trazo se vuelve a dibujar */}
+            <div className="v" key={shown.id}><MarkedNote note={shown.note} /></div>
           </div>
         </div>
       </div>
