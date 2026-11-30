@@ -11,6 +11,7 @@ import { searchSongs } from './services/itunes'
 import { usePreviewPlayer } from './hooks/usePreviewPlayer'
 import { useAlbumColor } from './hooks/useAlbumColor'
 import { useNavigationInput } from './hooks/useNavigationInput'
+import { useParallax } from './hooks/useParallax'
 
 const STORAGE_KEY = 'qe_recs'
 
@@ -29,6 +30,7 @@ export default function App() {
   const [toast, setToast] = useState(null)
 
   const stageRef = useRef(null)
+  const appRef = useRef(null)
   const unlockedRef = useRef(false)    // el navegador exige un primer toque para reproducir con sonido
   const userPausedRef = useRef(false)
 
@@ -45,6 +47,7 @@ export default function App() {
 
   const player = usePreviewPlayer(next) // cuando termina la preview, pasa sola a la siguiente
   useAlbumColor(current?.art)
+  useParallax(appRef)
 
   // cargar las recomendaciones de ejemplo desde iTunes
   useEffect(() => {
@@ -145,7 +148,7 @@ export default function App() {
     : 'Cargando recomendaciones…'
 
   return (
-    <div className="app">
+    <div className="app" ref={appRef}>
       <Header communities={COMMUNITIES} filter={filter} onFilter={changeFilter} onRecommend={openSheet} />
 
       <Controls

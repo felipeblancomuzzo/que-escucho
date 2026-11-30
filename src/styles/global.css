@@ -6,6 +6,8 @@
   --accent: #3d58a8;            /* lo reemplaza el color de la tapa */
   --ease: cubic-bezier(0.75, 0, 0.18, 1);
   --d: 420px;                   /* tamaño del disco central, lo calcula el carrusel */
+  --mx: 0;                      /* posición del mouse de -1 a 1 (la escribe useParallax) */
+  --my: 0;
   --stretch: 1.45;              /* cuánto se estiran en vertical el título y el artista (estilo póster) */
 }
 
@@ -60,11 +62,33 @@ body::after {
 .disc {
   position: absolute; left: 50%; top: 50%; width: var(--d); height: var(--d); margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2);
   transition: transform 1s var(--ease), opacity 1s var(--ease), filter 1s var(--ease);
-  will-change: transform; cursor: pointer;
+  will-change: transform; cursor: pointer; transform-style: preserve-3d;
 }
+.disc .body {
+  position: absolute; inset: 0; transform-style: preserve-3d;
+  /* se inclina hacia el mouse y flota apenas */
+  transform: rotateX(calc(var(--my) * -9deg)) rotateY(calc(var(--mx) * 11deg));
+  animation: float 7s ease-in-out infinite;
+}
+/* canto del vinilo: capas apiladas detrás de la tapa que dan grosor real en 3D */
+.disc .edge {
+  position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(circle, #262626 0 60%, #0b0b0b 100%);
+}
+.disc .edge.last { background: #050505; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06); }
 .disc .face {
   position: absolute; inset: 0; border-radius: 50%; overflow: hidden; background: #141414;
-  box-shadow: 0 50px 80px -40px rgba(40, 30, 15, 0.6);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.10),            /* canto del vinilo */
+    inset 0 calc(var(--d) * 0.018) calc(var(--d) * 0.03) rgba(255, 255, 255, 0.10),
+    inset 0 calc(var(--d) * -0.02) calc(var(--d) * 0.04) rgba(0, 0, 0, 0.35),
+    calc(var(--mx) * -6px) 3px 5px rgba(20, 15, 10, 0.28),   /* sombra de contacto */
+    calc(var(--mx) * -22px) 28px 40px -10px rgba(20, 15, 10, 0.32),
+    calc(var(--mx) * -40px) 70px 90px -30px rgba(20, 15, 10, 0.30); /* sombra lejana */
+}
+@keyframes float {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 calc(var(--d) * -0.022); }
 }
 .disc .spin { position: absolute; inset: 0; border-radius: 50%; will-change: transform; }
 .disc img { position: absolute; inset: -4%; width: 108%; height: 108%; max-width: none; object-fit: cover; opacity: 0; transition: opacity 0.6s; }
@@ -80,7 +104,7 @@ body::after {
 /* brillo fijo (no gira con el disco) */
 .disc .sheen {
   position: absolute; inset: 0; border-radius: 50%; pointer-events: none; mix-blend-mode: screen;
-  background: conic-gradient(from 210deg, transparent 0 5%, rgba(255, 255, 255, 0.12) 10%, transparent 17%, transparent 52%, rgba(255, 255, 255, 0.08) 60%, transparent 67%);
+  background: conic-gradient(from calc(210deg + var(--mx) * 55deg + var(--my) * 20deg), transparent 0 5%, rgba(255, 255, 255, 0.16) 10%, transparent 17%, transparent 52%, rgba(255, 255, 255, 0.10) 60%, transparent 67%);
 }
 /* centro: aro translúcido + agujero */
 .disc .hub {
@@ -150,20 +174,21 @@ body::after {
 /* ---------- Título gigante ---------- */
 .title {
   font-family: 'Anton', sans-serif; font-weight: 400; text-transform: uppercase; color: var(--accent); line-height: 0.86;
-  white-space: nowrap; overflow: hidden; transition: color 1s ease; padding-top: 0.04em; min-height: 0.9em;
+  white-space: nowrap; transition: color 1s ease; padding-top: 0.04em; min-height: 0.9em;
   position: relative; z-index: 25; margin-top: -0.34em; pointer-events: none;
-  /* como tinta impresa sobre una foto: sobre el fondo se ve el color normal, sobre el disco se mezcla con la tapa */
-  mix-blend-mode: multiply;
+  overflow: visible;
 }
+
 .title .ln {
-  display: block; width: max-content; overflow: hidden;
+  /* recorta solo arriba y abajo (para la animación de las letras), nunca a los costados */
+  display: block; width: max-content; clip-path: inset(-0.25em -0.5em 0 -0.5em);
   /* letras altas y finitas: se estira solo en vertical, y el margen compensa el alto extra */
   transform: scaleY(var(--stretch)); transform-origin: top left;
   margin-bottom: calc((var(--stretch) - 1) * 0.86em);
 }
 .title .ch { display: inline-block; transform: translateY(0); transition: transform 0.75s var(--ease); }
-.title.out .ch { transform: translateY(-108%); transition-duration: 0.45s; }
-.title .ch.below { transform: translateY(108%); transition: none; }
+.title.out .ch { transform: translateY(-135%); transition-duration: 0.45s; }
+.title .ch.below { transform: translateY(135%); transition: none; }
 
 /* ---------- Fila de abajo ---------- */
 .info {
@@ -239,3 +264,8 @@ select.input {
   padding: 11px 18px; border-radius: 999px; font-size: 11px; font-weight: 600; letter-spacing: 1.3px; text-transform: uppercase; transition: all 0.3s; pointer-events: none;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* si el sistema pide menos movimiento, sin flotar ni parallax */
+@media (prefers-reduced-motion: reduce) {
+  .disc .body { animation: none; }
+}
