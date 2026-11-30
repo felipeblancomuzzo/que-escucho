@@ -60,7 +60,9 @@ export function useAlbumColor(imageUrl) {
         hsl = await sample(`https://wsrv.nl/?url=${encodeURIComponent(imageUrl)}&w=24&h=24`)
       }
       if (cancelled || !hsl) return
-      const [h, s] = hsl
+      const [h, s, l] = hsl
+      // tapas muy claras: la imagen adentro de las letras no se leería sobre el fondo blanco
+      document.documentElement.dataset.artLight = l > 0.78 ? '1' : '0'
       const gray = s < 0.12
       const hue = h.toFixed(0)
       const sat = Math.max(45, Math.min(72, s * 100)).toFixed(0)
