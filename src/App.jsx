@@ -174,7 +174,7 @@ export default function App() {
         onNext={goNext}
       />
 
-      <SongTitle text={current?.title ?? ''} />
+      <SongTitle text={current?.title ?? ''} art={current?.art} />
       <RecommendationInfo rec={current} message={message} />
 
       <RecommendSheet open={sheetOpen} communities={COMMUNITIES} onClose={() => setSheetOpen(false)} onPublish={publish} />

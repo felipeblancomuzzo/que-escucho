@@ -35,13 +35,18 @@ function fit(text, width) {
   return { lines, size: Math.min(size * 0.98, maxSize) }
 }
 
+// La tapa en más resolución para el título (iTunes la da hasta 3000px cambiando el tamaño en la URL)
+const bigArt = (url) => url.replace('600x600bb', '1400x1400bb')
+
 /**
- * Título gigante que ocupa todo el ancho.
+ * Título gigante que ocupa todo el ancho, con la tapa del disco adentro de las letras.
  * Al cambiar: las letras viejas suben y salen, las nuevas entran desde abajo, escalonadas.
  */
-export default function SongTitle({ text }) {
+export default function SongTitle({ text, art }) {
   const ref = useRef(null)
   const [shown, setShown] = useState(text)
+  const [shownArt, setShownArt] = useState(art)
+  const artRef = useRef(art)
   const [phase, setPhase] = useState('in') // in | out | enter
   const [width, setWidth] = useState(0)
   const [fontsVersion, setFontsVersion] = useState(0) // sube cada vez que termina de cargar una fuente
@@ -78,11 +83,33 @@ export default function SongTitle({ text }) {
   }, [layout, width])
 
   useEffect(() => {
+    artRef.current = art
+  })
+
+  // 3) la tapa adentro de las letras: cada letra tiene la imagen entera del ancho de su línea,
+  //    corrida según dónde está la letra, así se ve una sola imagen continua a través del título
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    // las líneas están estiradas en vertical (--stretch): achicamos el alto de la imagen
+    // en la misma proporción para que la foto no se vea deformada
+    const stretch = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--stretch')) || 1
+    el.querySelectorAll('.ln').forEach((ln) => {
+      const w = ln.scrollWidth
+      ln.querySelectorAll('.ch').forEach((ch) => {
+        ch.style.backgroundSize = `${w}px ${w / stretch}px`
+        ch.style.backgroundPosition = `${-ch.offsetLeft}px 45%`
+      })
+    })
+  }, [layout, shown, shownArt])
+
+  useEffect(() => {
     if (text === shown) return
     setPhase('out')
     let raf1, raf2
     const t = setTimeout(() => {
       setShown(text)
+      setShownArt(artRef.current)
       setPhase('enter')
       raf1 = requestAnimationFrame(() => {
         raf2 = requestAnimationFrame(() => setPhase('in'))
@@ -98,7 +125,11 @@ export default function SongTitle({ text }) {
 
   let n = 0
   return (
-    <h1 ref={ref} className={`title ${phase === 'out' ? 'out' : ''}`} style={{ fontSize: layout.size }}>
+    <h1
+      ref={ref}
+      className={`title ${phase === 'out' ? 'out' : ''} ${shownArt ? 'has-art' : ''}`}
+      style={{ fontSize: layout.size, '--art': shownArt ? `url("${bigArt(shownArt)}")` : 'none' }}
+    >
       {layout.lines.map((line, li) => (
         <span className="ln" key={li}>
           {[...line].map((c) => {
