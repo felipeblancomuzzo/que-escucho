@@ -23,7 +23,9 @@ function splitInTwo(text) {
 function fit(text, width) {
   if (!text || !width) return { lines: [text], size: 60 }
   const isMobile = window.innerWidth < 760
-  const maxSize = Math.min(window.innerHeight * (isMobile ? 0.14 : 0.24), 300)
+  // el título se estira en vertical (--stretch en global.css), así que el tope de alto se divide por eso
+  const stretch = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--stretch')) || 1
+  const maxSize = Math.min(window.innerHeight * (isMobile ? 0.17 : 0.33), 420) / stretch
   let lines = [text]
   let size = (100 * width) / measure(text)
   if (size < maxSize * 0.45 && text.includes(' ')) {
