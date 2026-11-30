@@ -1,0 +1,42 @@
+import { useDelayedSwap } from '../hooks/useDelayedSwap'
+
+/** Fila de abajo: por qué la recomienda, comunidad y artista */
+export default function RecommendationInfo({ rec, message }) {
+  const [shown, isOut] = useDelayedSwap(rec)
+  const cls = (col, delay) => ({ className: `${col} fade ${isOut ? 'out' : ''}`, style: { transitionDelay: isOut ? '0ms' : `${delay}ms` } })
+
+  if (!shown) {
+    return (
+      <section className="info">
+        <div className="why">
+          <div className="icon"><i /></div>
+          <div><div className="v">{message}</div></div>
+        </div>
+      </section>
+    )
+  }
+
+  return (
+    <section className="info">
+      <div {...cls('col-why', 120)}>
+        <div className="why">
+          <div className="icon"><i /></div>
+          <div>
+            <div className="k">Por qué la recomienda {shown.user}</div>
+            <div className="v">“{shown.note}”</div>
+          </div>
+        </div>
+      </div>
+      <div {...cls('col-meta', 190)}>
+        <div>
+          <div className="k">Comunidad</div>
+          <div className="v">{shown.community}</div>
+          <div className="v small">{[shown.album, shown.genre].filter(Boolean).join(' · ')}</div>
+        </div>
+      </div>
+      <div {...cls('col-artist', 260)}>
+        <div className="artist">{shown.artist}</div>
+      </div>
+    </section>
+  )
+}

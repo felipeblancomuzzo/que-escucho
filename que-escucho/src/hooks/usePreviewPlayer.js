@@ -1,0 +1,94 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+
+// Sube o baja el volumen de a poco (en iOS el volumen no se puede cambiar: ahí solo corta)
+function fade(audio, to, ms) {
+  return new Promise((resolve) => {
+    const from = audio.volume
+    const start = performance.now()
+    function step(now) {
+      const k = Math.min(1, (now - start) / ms)
+      try { audio.volume = from + (to - from) * k } catch { /* iOS */ }
+      if (k < 1) requestAnimationFrame(step)
+      else resolve()
+    }
+    requestAnimationFrame(step)
+  })
+}
+
+/**
+ * Maneja la preview de 30 s: cambio de tema con fundido, play/pausa y aviso al terminar.
+ * onEnded se llama cuando termina la preview (lo usamos para pasar a la siguiente).
+ */
+export function usePreviewPlayer(onEnded) {
+  const audioRef = useRef(null)
+  const seqRef = useRef(0)            // invalida cambios de tema viejos si el usuario navega rápido
+  const onEndedRef = useRef(onEnded)
+  const [isPlaying, setIsPlaying] = useState(false)
+
+  if (audioRef.current === null) audioRef.current = new Audio()
+
+  useEffect(() => {
+    onEndedRef.current = onEnded
+  })
+
+  useEffect(() => {
+    const audio = audioRef.current
+    const handlePlay = () => setIsPlaying(true)
+    const handlePause = () => setIsPlaying(false)
+    const handleEnded = () => onEndedRef.current?.()
+    audio.addEventListener('play', handlePlay)
+    audio.addEventListener('pause', handlePause)
+    audio.addEventListener('ended', handleEnded)
+    return () => {
+      audio.pause()
+      audio.removeEventListener('play', handlePlay)
+      audio.removeEventListener('pause', handlePause)
+      audio.removeEventListener('ended', handleEnded)
+    }
+  }, [])
+
+  const play = useCallback(async () => {
+    const audio = audioRef.current
+    if (!audio.src) return false
+    try {
+      audio.volume = 0
+      await audio.play()
+      fade(audio, 1, 600)
+      return true
+    } catch {
+      return false
+    }
+  }, [])
+
+  const pause = useCallback(async () => {
+    const audio = audioRef.current
+    if (audio.paused) return
+    const seq = seqRef.current
+    await fade(audio, 0, 250)
+    if (seq === seqRef.current) audio.pause()
+  }, [])
+
+  /**
+   * Cambia de tema a mitad de la transición visual.
+   * shouldPlay es una función para leer el estado más nuevo (si el usuario ya habilitó el sonido).
+   * Devuelve true/false según si pudo reproducir, o undefined si quedó cancelado.
+   */
+  const changeTrack = useCallback(async (url, shouldPlay) => {
+    const audio = audioRef.current
+    const seq = ++seqRef.current
+    if (!audio.paused) fade(audio, 0, 300)
+    await wait(650)
+    if (seq !== seqRef.current) return undefined
+    audio.pause()
+    audio.src = url
+    audio.load()
+    await wait(250)
+    if (seq !== seqRef.current) return undefined
+    if (!shouldPlay()) return undefined
+    return play()
+  }, [play])
+
+  return { isPlaying, play, pause, changeTrack }
+}

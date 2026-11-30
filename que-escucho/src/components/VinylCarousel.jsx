@@ -1,0 +1,134 @@
+import { useEffect, useRef, useState } from 'react'
+
+const RPM_33 = 200 // grados por segundo
+
+// distancia de cada disco al del medio, dando la vuelta (la lista es circular)
+function offsetOf(i, index, total) {
+  let o = i - index
+  if (o > total / 2) o -= total
+  if (o < -total / 2) o += total
+  return o
+}
+
+function Vinyl({ rec, offset, size, isMobile, spinRef, onClick }) {
+  const [loaded, setLoaded] = useState(false)
+  const a = Math.abs(offset)
+  // como en MONO: todos inclinados en 3D, los de los costados más girados y hacia atrás
+  const x = offset * size * (isMobile ? 1.02 : 1.04)
+  const y = a * size * 0.03
+  const z = -a * size * 0.45
+  const rotY = -14 - offset * 30
+  const rotZ = -4 - offset * 4
+
+  return (
+    <div
+      className={`disc ${a !== 0 ? 'side' : ''}`}
+      onClick={onClick}
+      style={{
+        transform: `translate3d(${x}px,${y}px,${z}px) rotateX(12deg) rotateY(${rotY}deg) rotateZ(${rotZ}deg)`,
+        opacity: a <= 1 ? 1 : 0,
+        zIndex: 10 - a,
+        pointerEvents: a <= 1 ? 'auto' : 'none',
+      }}
+    >
+      <div className="face">
+        <div className="spin" ref={spinRef}>
+          <img src={rec.art} alt="" className={loaded ? 'on' : ''} onLoad={() => setLoaded(true)} />
+          <div className="grooves" />
+        </div>
+        <div className="sheen" />
+        <div className="hub" />
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Carrusel 3D de vinilos con la tapa del álbum.
+ * El del medio gira mientras suena, con arranque y frenado suaves.
+ */
+export default function VinylCarousel({ stageRef, items, index, spinning, unlocked, onSelect, onToggle, onStart }) {
+  const [box, setBox] = useState({ w: 0, h: 0 })
+  const spinEls = useRef(new Map())   // id → elemento que gira
+  const angles = useRef(new Map())    // id → ángulo actual de cada disco
+  const state = useRef({ speed: 0, target: 0, currentId: null })
+
+  // medir el espacio disponible para calcular el tamaño de los discos
+  useEffect(() => {
+    const el = stageRef.current
+    const ro = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect
+      setBox({ w: width, h: height })
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [stageRef])
+
+  useEffect(() => {
+    state.current.target = spinning ? RPM_33 : 0
+    state.current.currentId = items[index]?.id ?? null
+  }, [spinning, items, index])
+
+  // animación del giro
+  useEffect(() => {
+    let raf
+    let last = performance.now()
+    function loop(now) {
+      const dt = Math.min(0.05, (now - last) / 1000)
+      last = now
+      const s = state.current
+      s.speed += (s.target - s.speed) * (s.target > s.speed ? 2.4 : 1.8) * dt
+      const el = spinEls.current.get(s.currentId)
+      if (el) {
+        if (!angles.current.has(s.currentId)) angles.current.set(s.currentId, Math.random() * 360)
+        const angle = (angles.current.get(s.currentId) + s.speed * dt) % 360
+        angles.current.set(s.currentId, angle)
+        el.style.transform = `rotate(${angle}deg)`
+      }
+      raf = requestAnimationFrame(loop)
+    }
+    raf = requestAnimationFrame(loop)
+    return () => cancelAnimationFrame(raf)
+  }, [])
+
+  const isMobile = box.w < 700
+  const vw = typeof window !== 'undefined' ? window.innerWidth : 1200
+  const size = Math.max(170, Math.min(box.h * 0.86, vw * (isMobile ? 0.72 : 0.36)))
+
+  return (
+    <main className="stage" ref={stageRef} style={{ '--d': `${size}px` }}>
+      {items.map((rec, i) => {
+        const offset = offsetOf(i, index, items.length)
+        return (
+          <Vinyl
+            key={rec.id}
+            rec={rec}
+            offset={offset}
+            size={size}
+            isMobile={isMobile}
+            spinRef={(el) => {
+              if (el) {
+                spinEls.current.set(rec.id, el)
+                if (!angles.current.has(rec.id)) {
+                  const a = Math.random() * 360
+                  angles.current.set(rec.id, a)
+                  el.style.transform = `rotate(${a}deg)`
+                }
+              } else {
+                spinEls.current.delete(rec.id)
+              }
+            }}
+            onClick={() => (offset === 0 ? onToggle() : onSelect(i, Math.sign(offset)))}
+          />
+        )
+      })}
+
+      {items.length > 0 && (
+        <button className={`start ${unlocked ? 'hide' : ''}`} onClick={(e) => { e.stopPropagation(); onStart() }}>
+          <svg viewBox="0 0 12 12"><path d="M2 1l9 5-9 5z" fill="currentColor" /></svg>
+          Tocá para escuchar
+        </button>
+      )}
+    </main>
+  )
+}
