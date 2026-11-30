@@ -6,18 +6,48 @@ import SongTitle from './components/SongTitle'
 import RecommendationInfo from './components/RecommendationInfo'
 import RecommendSheet from './components/RecommendSheet'
 import Toast from './components/Toast'
+import AuthSheet from './components/AuthSheet'
+import ProfileSheet from './components/ProfileSheet'
 import { COMMUNITIES, SEED } from './data/seed'
 import { searchSongs } from './services/itunes'
+import { hasBackend } from './lib/supabase'
+import { fetchGroups, fetchRecommendations, logPlay, publishRecommendation } from './services/db'
+import { useAuth } from './hooks/useAuth'
 import { usePreviewPlayer } from './hooks/usePreviewPlayer'
 import { useAlbumColor } from './hooks/useAlbumColor'
 import { useNavigationInput } from './hooks/useNavigationInput'
 import { useParallax } from './hooks/useParallax'
 
 const STORAGE_KEY = 'qe_recs'
+const SEEN_KEY = 'qe_seen'
 
-// recomendaciones propias guardadas en este navegador (hasta que haya backend)
+// modo demo (sin Supabase): recomendaciones propias guardadas en este navegador
 function loadSaved() {
+  if (hasBackend) return []
   try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]') } catch { return [] }
+}
+
+// sin cuenta: lo escuchado se guarda en el navegador (para el feed que no repite, etapa 4)
+function rememberSeen(id) {
+  try {
+    const seen = JSON.parse(localStorage.getItem(SEEN_KEY) || '[]').filter((x) => x !== id)
+    localStorage.setItem(SEEN_KEY, JSON.stringify([id, ...seen].slice(0, 500)))
+  } catch { /* sin storage */ }
+}
+
+// trae las recomendaciones de ejemplo desde iTunes (modo demo, o mientras la base esté vacía)
+async function loadExamples() {
+  const found = await Promise.all(
+    SEED.map(async (s) => {
+      try {
+        const [song] = await searchSongs(s.query, 1)
+        return song ? { ...song, ...s, id: `seed-${song.trackId}`, example: true } : null
+      } catch {
+        return null
+      }
+    })
+  )
+  return found.filter(Boolean)
 }
 
 export default function App() {
@@ -28,6 +58,15 @@ export default function App() {
   const [unlocked, setUnlocked] = useState(false)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [toast, setToast] = useState(null)
+  const [groups, setGroups] = useState([])          // grupos de la base (con backend)
+  const [authOpen, setAuthOpen] = useState(false)
+  const [authReason, setAuthReason] = useState('')
+  const [profileOpen, setProfileOpen] = useState(false)
+
+  const auth = useAuth()
+  const onboarding = Boolean(auth.profile && !auth.profile.onboarded)
+  // nombres de las comunidades: de la base si hay backend; si no, los de ejemplo
+  const communities = useMemo(() => (hasBackend && groups.length ? groups.map((g) => g.name) : COMMUNITIES), [groups])
 
   const stageRef = useRef(null)
   const appRef = useRef(null)
@@ -49,7 +88,7 @@ export default function App() {
       current.year && { label: 'Año', value: current.year },
       current.album && { label: 'Álbum', value: shorten(current.album) },
       current.genre && { label: 'Género', value: current.genre },
-      { label: 'Recomendada por', value: count === 1 ? '1 persona' : `${count} personas` },
+      { label: 'Recomendada por', value: (current.timesRecommended ?? count) === 1 ? '1 persona' : `${current.timesRecommended ?? count} personas` },
     ].filter(Boolean)
   }, [current, recs])
 
@@ -58,35 +97,68 @@ export default function App() {
   const next = useCallback(() => setIndex((i) => (list.length ? (i + 1) % list.length : 0)), [list.length])
   const prev = useCallback(() => setIndex((i) => (list.length ? (i - 1 + list.length) % list.length : 0)), [list.length])
 
-  const player = usePreviewPlayer(next) // cuando termina la preview, pasa sola a la siguiente
+  const completedRef = useRef(false)
+  // cuando termina la preview: la marcamos como completa y pasa sola a la siguiente
+  const player = usePreviewPlayer(() => { completedRef.current = true; next() })
   useAlbumColor(current?.art)
   useParallax(appRef)
 
-  // cargar las recomendaciones de ejemplo desde iTunes
+  // cargar las recomendaciones: de la base si hay backend (y si está vacía, los ejemplos)
   useEffect(() => {
     let cancelled = false
-    Promise.all(
-      SEED.map(async (s) => {
-        try {
-          const [song] = await searchSongs(s.query, 1)
-          return song ? { ...song, ...s, id: `seed-${song.trackId}` } : null
-        } catch {
-          return null
+    async function load() {
+      try {
+        if (hasBackend) {
+          const [dbGroups, dbRecs] = await Promise.all([fetchGroups(), fetchRecommendations()])
+          if (cancelled) return
+          setGroups(dbGroups)
+          if (dbRecs.length) {
+            setRecs(dbRecs)
+            setStatus('ready')
+            return
+          }
         }
-      })
-    ).then((found) => {
-      if (cancelled) return
-      const ok = found.filter(Boolean)
-      setRecs((prev) => [...prev, ...ok])
-      setStatus(ok.length || loadSaved().length ? 'ready' : 'error')
-    })
+        const examples = await loadExamples()
+        if (cancelled) return
+        setRecs((prev) => [...prev, ...examples])
+        setStatus(examples.length || loadSaved().length ? 'ready' : 'error')
+      } catch (e) {
+        console.warn('No se pudieron cargar las recomendaciones', e)
+        if (!cancelled) setStatus('error')
+      }
+    }
+    load()
     return () => { cancelled = true }
   }, [])
 
-  // guardar las recomendaciones propias
+  // modo demo: guardar las recomendaciones propias en el navegador
   useEffect(() => {
+    if (hasBackend) return
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(recs.filter((r) => r.mine))) } catch { /* sin storage */ }
   }, [recs])
+
+  // la primera vez que entrás, te pide elegir @usuario y avatar
+  useEffect(() => {
+    if (onboarding) setProfileOpen(true)
+  }, [onboarding])
+
+  // registrar cada escucha al dejar una canción (cuánto se escuchó y si llegó al final)
+  const userIdRef = useRef(null)
+  useEffect(() => { userIdRef.current = auth.userId }, [auth.userId])
+  useEffect(() => {
+    if (!current) return
+    const rec = current
+    completedRef.current = false
+    return () => {
+      const listenedMs = player.getPosition()
+      const completed = completedRef.current
+      if (!unlockedRef.current || (listenedMs < 1000 && !completed)) return
+      if (rec.example || !hasBackend) { rememberSeen(rec.id); return }
+      if (userIdRef.current) logPlay({ userId: userIdRef.current, recommendationId: rec.id, listenedMs, completed })
+      else rememberSeen(rec.id)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current?.id])
 
   // cada vez que cambia la canción del medio: cambiar el audio (y reproducir si corresponde)
   useEffect(() => {
@@ -123,14 +195,44 @@ export default function App() {
   const goNext = () => { unlock(); next() }
   const goPrev = () => { unlock(); prev() }
 
-  useNavigationInput({ stageRef, enabled: !sheetOpen && list.length > 0, onNext: goNext, onPrev: goPrev, onToggle: toggle })
+  const anySheetOpen = sheetOpen || authOpen || profileOpen
+  useNavigationInput({ stageRef, enabled: !anySheetOpen && list.length > 0, onNext: goNext, onPrev: goPrev, onToggle: toggle })
 
   useEffect(() => {
-    if (!sheetOpen) return
-    const onEsc = (e) => e.key === 'Escape' && setSheetOpen(false)
+    if (!anySheetOpen) return
+    const onEsc = (e) => {
+      if (e.key !== 'Escape') return
+      setSheetOpen(false)
+      setAuthOpen(false)
+      if (!onboarding) setProfileOpen(false)
+    }
     window.addEventListener('keydown', onEsc)
     return () => window.removeEventListener('keydown', onEsc)
-  }, [sheetOpen])
+  }, [anySheetOpen, onboarding])
+
+  function pauseForSheet() {
+    if (player.isPlaying) {
+      userPausedRef.current = true
+      player.pause()
+    }
+  }
+
+  function openAuth(reason = '') {
+    pauseForSheet()
+    setAuthReason(reason)
+    setAuthOpen(true)
+  }
+
+  // botón de cuenta: si entraste, abre tu perfil; si no, el panel para entrar
+  function openAccount() {
+    if (auth.profile) { pauseForSheet(); setProfileOpen(true) } else openAuth()
+  }
+
+  async function signOut() {
+    await auth.signOut()
+    setProfileOpen(false)
+    showToast('Cerraste sesión')
+  }
 
   function changeFilter(c) {
     const items = c === 'Todas' ? recs : recs.filter((r) => r.community === c)
@@ -140,15 +242,29 @@ export default function App() {
   }
 
   function openSheet() {
-    if (player.isPlaying) {
-      userPausedRef.current = true
-      player.pause()
-    }
+    // con backend, para recomendar hay que entrar (y haber elegido @usuario)
+    if (hasBackend && !auth.userId) return openAuth('Para recomendar una canción necesitás una cuenta.')
+    if (hasBackend && onboarding) return setProfileOpen(true)
+    pauseForSheet()
     setSheetOpen(true)
   }
 
-  function publish(rec) {
-    setRecs((prev) => [rec, ...prev])
+  async function publish(rec) {
+    let published = rec
+    if (hasBackend) {
+      try {
+        const group = groups.find((g) => g.name === rec.community)
+        published = await publishRecommendation({
+          userId: auth.userId, song: rec, note: rec.note, moment: rec.moment, groupId: group?.id,
+        })
+      } catch (e) {
+        console.warn(e)
+        showToast('No se pudo publicar. Probá de nuevo.')
+        return
+      }
+    }
+    // la primera recomendación real reemplaza a los ejemplos
+    setRecs((prev) => [published, ...prev.filter((r) => !(hasBackend && r.example))])
     setFilter('Todas')
     setIndex(0)
     setSheetOpen(false)
@@ -162,7 +278,15 @@ export default function App() {
 
   return (
     <div className="app" ref={appRef}>
-      <Header communities={COMMUNITIES} filter={filter} onFilter={changeFilter} onRecommend={openSheet} />
+      <Header
+        communities={communities}
+        filter={filter}
+        onFilter={changeFilter}
+        onRecommend={openSheet}
+        showAccount={hasBackend}
+        profile={auth.profile?.onboarded ? auth.profile : null}
+        onAccount={openAccount}
+      />
 
       <Controls
         index={index}
@@ -191,7 +315,20 @@ export default function App() {
       <SongTitle text={current?.title ?? ''} art={current?.art} />
       <RecommendationInfo rec={current} message={message} />
 
-      <RecommendSheet open={sheetOpen} communities={COMMUNITIES} onClose={() => setSheetOpen(false)} onPublish={publish} />
+      <RecommendSheet open={sheetOpen} communities={communities} onClose={() => setSheetOpen(false)} onPublish={publish} />
+      {hasBackend && (
+        <>
+          <AuthSheet open={authOpen} reason={authReason} onClose={() => setAuthOpen(false)} onSend={auth.signInWithEmail} />
+          <ProfileSheet
+            open={profileOpen}
+            profile={auth.profile}
+            onboarding={onboarding}
+            onClose={() => setProfileOpen(false)}
+            onSave={auth.saveProfile}
+            onSignOut={signOut}
+          />
+        </>
+      )}
       <Toast toast={toast} />
     </div>
   )

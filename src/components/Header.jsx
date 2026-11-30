@@ -1,4 +1,6 @@
-export default function Header({ communities, filter, onFilter, onRecommend }) {
+import Avatar from './Avatar'
+
+export default function Header({ communities, filter, onFilter, onRecommend, showAccount, profile, onAccount }) {
   return (
     <header className="header">
       <div className="logo">Qué escucho</div>
@@ -9,7 +11,18 @@ export default function Header({ communities, filter, onFilter, onRecommend }) {
           </button>
         ))}
       </nav>
-      <button className="pill" onClick={onRecommend}>+ Recomendar</button>
+      <div className="header-actions">
+        <button className="pill" onClick={onRecommend}>+ Recomendar</button>
+        {showAccount && (
+          profile
+            ? (
+              <button className="account" onClick={onAccount} aria-label={`Tu perfil (@${profile.username})`}>
+                <Avatar id={profile.avatar} size={36} />
+              </button>
+            )
+            : <button className="filter enter" onClick={onAccount}>Entrar</button>
+        )}
+      </div>
     </header>
   )
 }

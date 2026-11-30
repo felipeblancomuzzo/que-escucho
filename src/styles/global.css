@@ -368,3 +368,26 @@ select.input {
   .marked path { animation: none; stroke-dashoffset: 0; }
   .disc-note { animation: none; opacity: 1; }
 }
+
+/* ---------- Cuenta: botón del header, avatares y perfil ---------- */
+.header-actions { display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
+.account {
+  background: none; border: 0; padding: 0; cursor: pointer; border-radius: 50%; display: grid;
+  transition: transform 0.2s var(--ease);
+}
+.account:hover { transform: rotate(-12deg) scale(1.06); }
+.filter.enter { padding: 6px 0; }
+.avatar { display: block; flex-shrink: 0; }
+.avatar-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+.avatar-option {
+  background: none; border: 0; padding: 4px; cursor: pointer; border-radius: 50%; display: grid; place-items: center;
+  box-shadow: 0 0 0 1.5px transparent; transition: box-shadow 0.2s, transform 0.2s var(--ease);
+}
+.avatar-option:hover { transform: rotate(-10deg); }
+.avatar-option.on { box-shadow: 0 0 0 2px var(--ink); }
+.avatar-option .avatar { width: 100%; height: auto; }
+.link.signout { margin-top: 22px; color: var(--muted); }
+@media (max-width: 760px) {
+  .avatar-grid { grid-template-columns: repeat(4, 1fr); }
+  .header-actions { gap: 10px; }
+}
