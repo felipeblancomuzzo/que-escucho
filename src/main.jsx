@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom'
 import App from './App.jsx'
 import ProfilePage from './pages/ProfilePage.jsx'
+import DiscosPage from './pages/DiscosPage.jsx'
 import { AccountProvider } from './context/AccountContext.jsx'
 import './styles/global.css'
 
@@ -19,6 +20,7 @@ createRoot(document.getElementById('root')).render(
       <AccountProvider>
         <Routes>
           <Route path="/" element={<App />} />
+          <Route path="/discos" element={<DiscosPage />} />
           <Route path="/:handle" element={<HandleRoute />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

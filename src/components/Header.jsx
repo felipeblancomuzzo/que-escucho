@@ -1,11 +1,15 @@
-import { Link } from 'react-router-dom'
+import { Link, NavLink } from 'react-router-dom'
 import Avatar from './Avatar'
 
 export default function Header({ filters = [], filter, onFilter, onRecommend, showAccount, profile, signedIn, onAccount }) {
   return (
     <header className="header">
       <Link to="/" className="logo">Qué escucho</Link>
-      <nav className="filters" aria-label="Filtros">
+      <nav className="filters" aria-label="Secciones y filtros">
+        {/* secciones: canciones sueltas o discos enteros */}
+        <NavLink to="/" end className={({ isActive }) => `section ${isActive ? 'on' : ''}`}>Canciones</NavLink>
+        <NavLink to="/discos" className={({ isActive }) => `section ${isActive ? 'on' : ''}`}>Discos</NavLink>
+        {filters.length > 0 && <span className="filters-sep" aria-hidden="true" />}
         {filters.map((c) => (
           <button key={c} className={`filter ${c === filter ? 'on' : ''}`} onClick={() => onFilter(c)}>
             {c}
