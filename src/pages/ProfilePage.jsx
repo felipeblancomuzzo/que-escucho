@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import Header from '../components/Header'
 import Avatar from '../components/Avatar'
+import FitName from '../components/FitName'
 import { findAvatar } from '../data/avatars'
 import { hasBackend } from '../lib/supabase'
 import { useAccount } from '../context/AccountContext'
@@ -140,7 +141,7 @@ export default function ProfilePage({ username }) {
   const header = (
     <Header
       showAccount={hasBackend}
-      profile={auth.profile?.onboarded ? auth.profile : null}
+      profile={auth.profile ?? null}
       signedIn={Boolean(auth.userId)}
       onAccount={account.openAccount}
     />
@@ -172,7 +173,7 @@ export default function ProfilePage({ username }) {
 
       <main className="profile">
         <div className="profile-eyebrow">Perfil</div>
-        <h1 className="profile-name">@{shown?.username ?? username}</h1>
+        <FitName name={shown?.username ?? username} />
         {shown?.display_name && <p className="profile-real">{shown.display_name}</p>}
 
         <div className="profile-actions">

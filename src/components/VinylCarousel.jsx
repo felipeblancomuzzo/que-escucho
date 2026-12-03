@@ -11,7 +11,7 @@ function offsetOf(i, index, total) {
   return o
 }
 
-const EDGE_LAYERS = [0, 1, 2, 3, 4, 5, 6, 7]
+const EDGE_LAYERS = [0, 1, 2, 3, 4] // capas del canto del vinilo (menos capas = menos trabajo, casi igual a la vista)
 const SIDE_SCALE = 0.48 // los discos de los costados miden menos de la mitad que el del medio
 
 // desfase estable por disco para que cada uno flote a su propio ritmo
@@ -49,7 +49,7 @@ function Vinyl({ rec, offset, size, isMobile, spinRef, onClick }) {
           <div
             key={i}
             className={`edge ${i === EDGE_LAYERS.length - 1 ? 'last' : ''}`}
-            style={{ transform: `translateZ(${-(i + 1) * size * 0.0042}px)` }}
+            style={{ transform: `translateZ(${-(i + 1) * size * 0.0066}px)` }}
           />
         ))}
       <div className="face">
@@ -103,7 +103,7 @@ export default function VinylCarousel({ stageRef, items, index, spinning, unlock
       const s = state.current
       s.speed += (s.target - s.speed) * (s.target > s.speed ? 2.4 : 1.8) * dt
       const el = spinEls.current.get(s.currentId)
-      if (el) {
+      if (el && s.speed > 0.05) { // con el disco quieto no hay nada que actualizar
         if (!angles.current.has(s.currentId)) angles.current.set(s.currentId, Math.random() * 360)
         const angle = (angles.current.get(s.currentId) + s.speed * dt) % 360
         angles.current.set(s.currentId, angle)
@@ -123,6 +123,8 @@ export default function VinylCarousel({ stageRef, items, index, spinning, unlock
     <main className="stage" ref={stageRef} style={{ '--d': `${size}px` }}>
       {items.map((rec, i) => {
         const offset = offsetOf(i, index, items.length)
+        // solo existen los discos que se ven o que están por entrar (con 100 recomendaciones, son 5 y no 100)
+        if (Math.abs(offset) > 2) return null
         return (
           <Vinyl
             key={rec.id}

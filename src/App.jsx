@@ -110,7 +110,7 @@ export default function App() {
   // cuando termina la preview: la marcamos como completa y pasa sola a la siguiente
   const player = usePreviewPlayer(() => { completedRef.current = true; next() })
   useAlbumColor(current?.art)
-  useParallax(appRef)
+  useParallax(stageRef) // solo el escenario de los discos usa --mx/--my
 
   // cargar las recomendaciones: de la base si hay backend (y si está vacía, los ejemplos)
   useEffect(() => {
@@ -321,7 +321,7 @@ export default function App() {
         onFilter={changeFilter}
         onRecommend={openSheet}
         showAccount={hasBackend}
-        profile={auth.profile?.onboarded ? auth.profile : null}
+        profile={auth.profile ?? null}
         signedIn={Boolean(auth.userId)}
         onAccount={account.openAccount}
       />
