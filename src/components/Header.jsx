@@ -1,6 +1,6 @@
 import Avatar from './Avatar'
 
-export default function Header({ communities, filter, onFilter, onRecommend, showAccount, profile, onAccount }) {
+export default function Header({ communities, filter, onFilter, onRecommend, showAccount, profile, signedIn, onAccount }) {
   return (
     <header className="header">
       <div className="logo">Qué escucho</div>
@@ -20,7 +20,14 @@ export default function Header({ communities, filter, onFilter, onRecommend, sho
                 <Avatar id={profile.avatar} size={36} />
               </button>
             )
-            : <button className="filter enter" onClick={onAccount}>Entrar</button>
+            : signedIn
+              // entraste pero todavía no hay perfil para mostrar: disco por defecto, no "Entrar"
+              ? (
+                <button className="account" onClick={onAccount} aria-label="Tu cuenta">
+                  <Avatar size={36} />
+                </button>
+              )
+              : <button className="filter enter" onClick={onAccount}>Entrar</button>
         )}
       </div>
     </header>
