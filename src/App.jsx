@@ -124,7 +124,11 @@ export default function App() {
         setStatus(examples.length || loadSaved().length ? 'ready' : 'error')
       } catch (e) {
         console.warn('No se pudieron cargar las recomendaciones', e)
-        if (!cancelled) setStatus('error')
+        // si la base falla, mostramos los ejemplos para que la página no quede vacía
+        const examples = await loadExamples()
+        if (cancelled) return
+        setRecs(examples)
+        setStatus(examples.length ? 'ready' : 'error')
       }
     }
     load()
@@ -225,7 +229,10 @@ export default function App() {
 
   // botón de cuenta: si entraste, abre tu perfil; si no, el panel para entrar
   function openAccount() {
-    if (auth.profile) { pauseForSheet(); setProfileOpen(true) } else openAuth()
+    if (auth.profile) { pauseForSheet(); setProfileOpen(true); return }
+    // entraste, pero no se pudo leer tu perfil (por ejemplo, un problema de permisos en la base)
+    if (auth.userId) { showToast('No pudimos cargar tu perfil. Probá recargar la página.'); return }
+    openAuth()
   }
 
   async function signOut() {
@@ -285,6 +292,7 @@ export default function App() {
         onRecommend={openSheet}
         showAccount={hasBackend}
         profile={auth.profile?.onboarded ? auth.profile : null}
+        signedIn={Boolean(auth.userId)}
         onAccount={openAccount}
       />
 
