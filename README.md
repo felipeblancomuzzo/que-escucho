@@ -6,18 +6,18 @@ Las recomendaciones se ven como vinilos con la tapa del álbum, en un carrusel 3
 ## Stack
 - React + Vite
 - iTunes Search API (gratis, sin clave) para buscar canciones, tapas y previews
-- GitHub Actions + GitHub Pages para publicar
+- Vercel para publicar (se publica solo en cada push a `main`)
 
 ## Correrlo en tu compu
 ```bash
 npm install
 npm run dev
 ```
-Abrí la URL que muestra la terminal (termina en `/que-escucho/`).
+Abrí la URL que muestra la terminal (`http://localhost:5173/`).
 
 ## Publicarlo
-1. En GitHub: **Settings → Pages → Source: GitHub Actions** (una sola vez).
-2. Cada `git push` a `main` publica solo el sitio en `https://felipeblancomuzzo.github.io/que-escucho/`.
+El proyecto está conectado a **Vercel**: cada `git push` a `main` publica el sitio solo, y cada pull request tiene su propio link de vista previa.
+`vercel.json` hace que todas las direcciones carguen la app (para las páginas como `/@usuario`).
 
 ## Base de datos (Supabase)
 
@@ -27,11 +27,11 @@ Para activar usuarios, perfiles y recomendaciones compartidas:
 1. Creá un proyecto en [supabase.com](https://supabase.com) (región sugerida: South America – São Paulo).
 2. En **SQL Editor**, pegá todo `supabase/migrations/0001_init.sql` y tocá **Run**. Crea las tablas, las reglas de seguridad y los grupos iniciales.
 3. En **Authentication → URL Configuration**:
-   - *Site URL*: `https://felipeblancomuzzo.github.io/que-escucho/`
-   - *Redirect URLs*: agregá también `http://localhost:5173/que-escucho/`
+   - *Site URL*: la dirección de Vercel (por ejemplo `https://que-escucho.vercel.app`)
+   - *Redirect URLs*: agregá también `http://localhost:5173/**` y `https://*.vercel.app/**` (para las vistas previas)
 4. En **Project Settings → API** copiá la *Project URL* y la *anon public key*:
    - Para tu compu: copiá `.env.example` como `.env.local` y pegalas ahí. Reiniciá `npm run dev`.
-   - Para GitHub Pages: en el repo, **Settings → Secrets and variables → Actions → Variables**, creá `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`.
+   - Para Vercel: en el proyecto, **Settings → Environment Variables**, creá `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` y volvé a publicar.
 
 Las dos claves son públicas: lo que protege los datos son las reglas RLS de la base.
 

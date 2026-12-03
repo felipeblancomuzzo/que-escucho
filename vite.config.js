@@ -1,8 +1,8 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-// base: GitHub Pages publica el sitio en /que-escucho/
+// El sitio se publica en Vercel, en la raíz del dominio
 export default defineConfig({
   plugins: [react()],
-  base: '/que-escucho/',
+  base: '/',
 })
