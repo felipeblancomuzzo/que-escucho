@@ -1,11 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
-import { searchSongs } from '../services/itunes'
+import { fetchAlbumTracks, searchAlbums, searchSongs } from '../services/itunes'
 
 const PlayIcon = () => <svg viewBox="0 0 12 12"><path d="M2 1l9 5-9 5z" fill="currentColor" /></svg>
 const PauseIcon = () => <svg viewBox="0 0 12 12"><path d="M2 1h3v10H2zM7 1h3v10H7z" fill="currentColor" /></svg>
 
-/** Panel lateral para recomendar: buscar canción, escribir el porqué, momento y comunidad */
-export default function RecommendSheet({ open, communities, onClose, onPublish }) {
+/**
+ * Panel lateral para recomendar una canción o un disco entero:
+ * buscar, escribir el porqué, momento y comunidad (y en los discos, el tema favorito).
+ */
+export default function RecommendSheet({ open, communities, onClose, onPublish, initialKind = 'song' }) {
+  const [kind, setKind] = useState(initialKind) // song | album
+  const [tracks, setTracks] = useState(null)   // temas del disco elegido (para marcar el favorito)
+  const [favoriteId, setFavoriteId] = useState('')
   const [query, setQuery] = useState('')
   const [results, setResults] = useState([])
   const [status, setStatus] = useState('idle') // idle | loading | done | error
@@ -32,7 +38,16 @@ export default function RecommendSheet({ open, communities, onClose, onPublish }
     setPeekingId(null)
     setQuery(''); setResults([]); setStatus('idle'); setPicked(null)
     setNote(''); setMoment(''); setCommunity(communities[0]); setHighlight(-1)
-  }, [open, communities])
+    setKind(initialKind); setTracks(null); setFavoriteId('')
+  }, [open, communities, initialKind])
+
+  // cambiar entre canción y disco: se vuelve a buscar lo mismo, pero del otro tipo
+  function switchKind(k) {
+    if (k === kind) return
+    peekAudio.current.pause(); setPeekingId(null)
+    setKind(k); setPicked(null); setResults([]); setTracks(null); setFavoriteId('')
+    setTimeout(() => inputRef.current?.focus(), 0)
+  }
 
   // búsqueda con debounce: espera a que dejes de escribir
   useEffect(() => {
@@ -42,7 +57,7 @@ export default function RecommendSheet({ open, communities, onClose, onPublish }
     const seq = ++searchSeq.current
     const t = setTimeout(async () => {
       try {
-        const found = await searchSongs(term, 8)
+        const found = kind === 'album' ? await searchAlbums(term, 8) : await searchSongs(term, 8)
         if (seq !== searchSeq.current) return // llegó una búsqueda más nueva
         setResults(found); setStatus('done'); setHighlight(-1)
       } catch {
@@ -50,7 +65,7 @@ export default function RecommendSheet({ open, communities, onClose, onPublish }
       }
     }, 280)
     return () => clearTimeout(t)
-  }, [query])
+  }, [query, kind])
 
   useEffect(() => {
     const audio = peekAudio.current
@@ -68,10 +83,15 @@ export default function RecommendSheet({ open, communities, onClose, onPublish }
     setPeekingId(song.trackId)
   }
 
-  function choose(song) {
+  function choose(item) {
     peekAudio.current.pause()
     setPeekingId(null)
-    setPicked(song)
+    setPicked(item)
+    if (item.collectionId && !item.trackId) {
+      // disco: traemos sus temas para poder marcar el favorito
+      setTracks(null); setFavoriteId('')
+      fetchAlbumTracks(item.collectionId).then(setTracks).catch(() => setTracks([]))
+    }
     setTimeout(() => noteRef.current?.focus(), 0)
   }
 
@@ -86,9 +106,13 @@ export default function RecommendSheet({ open, communities, onClose, onPublish }
 
   function publish() {
     if (!canPublish) return
+    const favorite = tracks?.find((t) => t.trackId === favoriteId) || null
     onPublish({
       ...picked,
-      id: `${picked.trackId}-${Date.now()}`,
+      kind,
+      favoriteTrackId: favorite?.trackId ?? null,
+      favoriteTrackTitle: favorite?.title ?? null,
+      id: `${picked.trackId || picked.collectionId}-${Date.now()}`,
       note: note.trim(),
       moment: moment.trim() || 'Cualquier momento',
       community,
@@ -101,14 +125,19 @@ export default function RecommendSheet({ open, communities, onClose, onPublish }
     <>
       <div className={`veil ${open ? 'open' : ''}`} onClick={onClose} />
       <aside className={`sheet ${open ? 'open' : ''}`} role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
-        <h2 id="sheetTitle">Recomendá<br />una canción</h2>
+        <h2 id="sheetTitle">Recomendá<br />{kind === 'album' ? 'un disco' : 'una canción'}</h2>
         <p className="sub">Contá por qué, o para qué momento es.</p>
+
+        <div className="kind-switch" role="tablist" aria-label="Qué querés recomendar">
+          <button role="tab" aria-selected={kind === 'song'} className={kind === 'song' ? 'on' : ''} onClick={() => switchKind('song')}>Canción</button>
+          <button role="tab" aria-selected={kind === 'album'} className={kind === 'album' ? 'on' : ''} onClick={() => switchKind('album')}>Disco</button>
+        </div>
 
         {!picked ? (
           <div className="field">
-            <label htmlFor="q">Canción</label>
+            <label htmlFor="q">{kind === 'album' ? 'Disco' : 'Canción'}</label>
             <input
-              id="q" ref={inputRef} className="input" placeholder="Nombre o artista" autoComplete="off"
+              id="q" ref={inputRef} className="input" placeholder={kind === 'album' ? 'Nombre del disco o artista' : 'Nombre o artista'} autoComplete="off"
               value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={onSearchKey}
             />
             {status !== 'idle' && (
@@ -117,30 +146,46 @@ export default function RecommendSheet({ open, communities, onClose, onPublish }
                 {status === 'error' && <div className="status">No pude buscar ahora. Probá de nuevo.</div>}
                 {status === 'done' && !results.length && <div className="status">Sin resultados para “{query.trim()}”.</div>}
                 {status === 'done' && results.map((s, i) => (
-                  <div key={s.trackId} className={`opt ${i === highlight ? 'kb' : ''}`} onClick={() => choose(s)}>
+                  <div key={s.trackId || s.collectionId} className={`opt ${i === highlight ? 'kb' : ''}`} onClick={() => choose(s)}>
                     <img src={s.thumb} alt="" />
-                    <div><div className="t">{s.title}</div><div className="a">{s.artist} · {s.album}</div></div>
-                    <button className="peek" aria-label="Escuchar preview" onClick={(e) => togglePeek(s, e)}>
-                      {peekingId === s.trackId ? <PauseIcon /> : <PlayIcon />}
-                    </button>
+                    <div>
+                      <div className="t">{s.title}</div>
+                      <div className="a">{s.artist} · {s.album || [s.year, `${s.trackCount} temas`].filter(Boolean).join(' · ')}</div>
+                    </div>
+                    {s.preview && (
+                      <button className="peek" aria-label="Escuchar preview" onClick={(e) => togglePeek(s, e)}>
+                        {peekingId === s.trackId ? <PauseIcon /> : <PlayIcon />}
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>
             )}
           </div>
         ) : (
-          <div className="field">
-            <label>Canción</label>
-            <div className="picked">
-              <img src={picked.thumb} alt="" />
-              <div style={{ minWidth: 0 }}><div className="t">{picked.title}</div><div className="a">{picked.artist}</div></div>
-              <button className="link" onClick={() => setPicked(null)}>Cambiar</button>
+          <>
+            <div className="field">
+              <label>{kind === 'album' ? 'Disco' : 'Canción'}</label>
+              <div className="picked">
+                <img src={picked.thumb} alt="" />
+                <div style={{ minWidth: 0 }}><div className="t">{picked.title}</div><div className="a">{picked.artist}</div></div>
+                <button className="link" onClick={() => { setPicked(null); setTracks(null); setFavoriteId('') }}>Cambiar</button>
+              </div>
             </div>
-          </div>
+            {kind === 'album' && (
+              <div className="field">
+                <label htmlFor="favIn">Tu tema favorito <span className="opt-label">(opcional)</span></label>
+                <select id="favIn" className="input" value={favoriteId} disabled={!tracks} onChange={(e) => setFavoriteId(e.target.value)}>
+                  <option value="">{tracks ? 'Ninguno en especial' : 'Cargando temas…'}</option>
+                  {tracks?.map((t, i) => <option key={t.trackId} value={t.trackId}>{i + 1}. {t.title}</option>)}
+                </select>
+              </div>
+            )}
+          </>
         )}
 
         <div className="field">
-          <label htmlFor="noteIn">¿Por qué la recomendás?</label>
+          <label htmlFor="noteIn">¿Por qué {kind === 'album' ? 'lo' : 'la'} recomendás?</label>
           <textarea
             id="noteIn" ref={noteRef} className="input" maxLength={140}
             placeholder="Para manejar de noche con la ventanilla baja…"

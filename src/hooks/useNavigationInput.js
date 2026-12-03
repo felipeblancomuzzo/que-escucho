@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react'
  * Teclado (← → y espacio), ruedita/trackpad y swipe para cambiar de canción.
  * `enabled` en false (por ejemplo con el panel de recomendar abierto) apaga todo.
  */
-export function useNavigationInput({ stageRef, enabled, onNext, onPrev, onToggle }) {
+export function useNavigationInput({ stageRef, enabled, onNext, onPrev, onToggle, wheel = true }) {
   const handlers = useRef({ onNext, onPrev, onToggle })
   useEffect(() => {
     handlers.current = { onNext, onPrev, onToggle }
@@ -25,7 +25,7 @@ export function useNavigationInput({ stageRef, enabled, onNext, onPrev, onToggle
 
   // ruedita o trackpad, con freno para no saltar varias canciones de golpe
   useEffect(() => {
-    if (!enabled) return
+    if (!enabled || !wheel) return // en páginas que se scrollean (Discos), la ruedita es para bajar
     let lockUntil = 0
     let acc = 0
     function onWheel(e) {
@@ -43,7 +43,7 @@ export function useNavigationInput({ stageRef, enabled, onNext, onPrev, onToggle
     }
     window.addEventListener('wheel', onWheel, { passive: false })
     return () => window.removeEventListener('wheel', onWheel)
-  }, [enabled])
+  }, [enabled, wheel])
 
   // swipe en el celular
   useEffect(() => {
