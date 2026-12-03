@@ -53,7 +53,10 @@ Las dos claves son públicas: lo que protege los datos son las reglas RLS de la 
 ## Estructura
 ```
 src/
-  App.jsx                      estado general: lista, canción actual, filtros, audio
+  main.jsx                     rutas: / (inicio) y /@usuario (perfil)
+  App.jsx                      inicio: lista, canción actual, filtros, audio
+  context/AccountContext.jsx   sesión, panel para entrar, panel de perfil y avisos (compartido)
+  pages/ProfilePage.jsx        perfil: disco, números, seguir, recomendaciones, seguidores
   components/
     Header.jsx                 logo, filtros por comunidad, botón Recomendar
     VinylCarousel.jsx          carrusel 3D de vinilos (gira el del medio)

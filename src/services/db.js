@@ -109,3 +109,84 @@ export async function updateProfile(userId, fields) {
   if (error) throw error
   return data
 }
+
+// ---------- Perfiles y seguidores (etapa 2) ----------
+
+// Perfil por @usuario (sin la @). Devuelve null si no existe.
+export async function fetchProfileByUsername(username) {
+  const { data, error } = await supabase.from('profiles').select('*').eq('username', username).maybeSingle()
+  if (error) throw error
+  return data
+}
+
+export async function fetchRecommendationsByUser(userId, limit = 100) {
+  const { data, error } = await supabase
+    .from('recommendation_cards')
+    .select('*')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(limit)
+  if (error) throw error
+  return data.map(toRec)
+}
+
+// Cuántas recomendaciones, seguidores y seguidos tiene alguien (sin traer las filas)
+export async function fetchProfileStats(userId) {
+  const count = (query) => query.then(({ count: c, error }) => { if (error) throw error; return c ?? 0 })
+  const [recommendations, followers, following] = await Promise.all([
+    count(supabase.from('recommendations').select('id', { count: 'exact', head: true }).eq('user_id', userId)),
+    count(supabase.from('follows').select('follower_id', { count: 'exact', head: true }).eq('following_id', userId)),
+    count(supabase.from('follows').select('following_id', { count: 'exact', head: true }).eq('follower_id', userId)),
+  ])
+  return { recommendations, followers, following }
+}
+
+export async function isFollowing(followerId, followingId) {
+  const { data, error } = await supabase
+    .from('follows')
+    .select('follower_id')
+    .eq('follower_id', followerId)
+    .eq('following_id', followingId)
+    .maybeSingle()
+  if (error) throw error
+  return Boolean(data)
+}
+
+export async function follow(followerId, followingId) {
+  const { error } = await supabase.from('follows').insert({ follower_id: followerId, following_id: followingId })
+  if (error && error.code !== '23505') throw error // 23505: ya lo seguías
+}
+
+export async function unfollow(followerId, followingId) {
+  const { error } = await supabase.from('follows').delete().eq('follower_id', followerId).eq('following_id', followingId)
+  if (error) throw error
+}
+
+// Lista de perfiles que siguen a alguien / que alguien sigue
+const PROFILE_FIELDS = 'id, username, display_name, avatar'
+export async function fetchFollowers(userId) {
+  const { data, error } = await supabase
+    .from('follows')
+    .select(`profile:profiles!follows_follower_id_fkey(${PROFILE_FIELDS})`)
+    .eq('following_id', userId)
+    .order('created_at', { ascending: false })
+  if (error) throw error
+  return data.map((row) => row.profile).filter(Boolean)
+}
+
+export async function fetchFollowing(userId) {
+  const { data, error } = await supabase
+    .from('follows')
+    .select(`profile:profiles!follows_following_id_fkey(${PROFILE_FIELDS})`)
+    .eq('follower_id', userId)
+    .order('created_at', { ascending: false })
+  if (error) throw error
+  return data.map((row) => row.profile).filter(Boolean)
+}
+
+// IDs de la gente que sigue alguien (para el filtro "Siguiendo" del inicio)
+export async function fetchFollowingIds(userId) {
+  const { data, error } = await supabase.from('follows').select('following_id').eq('follower_id', userId)
+  if (error) throw error
+  return new Set(data.map((row) => row.following_id))
+}

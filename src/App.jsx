@@ -1,24 +1,26 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import Header from './components/Header'
 import VinylCarousel from './components/VinylCarousel'
 import Controls from './components/Controls'
 import SongTitle from './components/SongTitle'
 import RecommendationInfo from './components/RecommendationInfo'
 import RecommendSheet from './components/RecommendSheet'
-import Toast from './components/Toast'
-import AuthSheet from './components/AuthSheet'
-import ProfileSheet from './components/ProfileSheet'
 import { COMMUNITIES, SEED } from './data/seed'
 import { searchSongs } from './services/itunes'
 import { hasBackend } from './lib/supabase'
-import { fetchGroups, fetchRecommendations, logPlay, publishRecommendation } from './services/db'
-import { useAuth } from './hooks/useAuth'
+import {
+  fetchFollowingIds, fetchGroups, fetchProfileByUsername, fetchRecommendations, fetchRecommendationsByUser,
+  logPlay, publishRecommendation,
+} from './services/db'
+import { useAccount } from './context/AccountContext'
 import { usePreviewPlayer } from './hooks/usePreviewPlayer'
 import { useAlbumColor } from './hooks/useAlbumColor'
 import { useNavigationInput } from './hooks/useNavigationInput'
 import { useParallax } from './hooks/useParallax'
 
 const STORAGE_KEY = 'qe_recs'
+const FOLLOWING = 'Siguiendo'
 const SEEN_KEY = 'qe_seen'
 
 // modo demo (sin Supabase): recomendaciones propias guardadas en este navegador
@@ -57,26 +59,35 @@ export default function App() {
   const [index, setIndex] = useState(0)
   const [unlocked, setUnlocked] = useState(false)
   const [sheetOpen, setSheetOpen] = useState(false)
-  const [toast, setToast] = useState(null)
   const [groups, setGroups] = useState([])          // grupos de la base (con backend)
-  const [authOpen, setAuthOpen] = useState(false)
-  const [authReason, setAuthReason] = useState('')
-  const [profileOpen, setProfileOpen] = useState(false)
+  const [followingIds, setFollowingIds] = useState(() => new Set())
+  const [userRecs, setUserRecs] = useState(null)    // recomendaciones de una persona (?de=usuario)
 
-  const auth = useAuth()
-  const onboarding = Boolean(auth.profile && !auth.profile.onboarded)
+  const account = useAccount()
+  const { auth, onboarding, showToast } = account
+  const [searchParams, setSearchParams] = useSearchParams()
+  const deUser = searchParams.get('de')             // "?de=felipe": escuchar las recomendaciones de felipe
+  const startAt = searchParams.get('r')             // "&r=<id>": empezar por esa recomendación
+
   // nombres de las comunidades: de la base si hay backend; si no, los de ejemplo
   const communities = useMemo(() => (hasBackend && groups.length ? groups.map((g) => g.name) : COMMUNITIES), [groups])
+  // filtros del header: "Siguiendo" solo si entraste; con "?de=" se suma un filtro de esa persona
+  const filters = useMemo(() => {
+    const base = ['Todas', ...(auth.userId ? [FOLLOWING] : []), ...communities]
+    return deUser ? [`@${deUser}`, ...base] : base
+  }, [auth.userId, communities, deUser])
 
   const stageRef = useRef(null)
   const appRef = useRef(null)
   const unlockedRef = useRef(false)    // el navegador exige un primer toque para reproducir con sonido
   const userPausedRef = useRef(false)
 
-  const list = useMemo(
-    () => (filter === 'Todas' ? recs : recs.filter((r) => r.community === filter)),
-    [recs, filter]
-  )
+  const list = useMemo(() => {
+    if (deUser) return userRecs ?? []
+    if (filter === 'Todas') return recs
+    if (filter === FOLLOWING) return recs.filter((r) => followingIds.has(r.userId))
+    return recs.filter((r) => r.community === filter)
+  }, [recs, filter, followingIds, deUser, userRecs])
   const current = list[index]
 
   // datos para las anotaciones sobre el disco
@@ -91,8 +102,6 @@ export default function App() {
       { label: 'Recomendada por', value: (current.timesRecommended ?? count) === 1 ? '1 persona' : `${current.timesRecommended ?? count} personas` },
     ].filter(Boolean)
   }, [current, recs])
-
-  const showToast = useCallback((message) => setToast({ message, id: Date.now() }), [])
 
   const next = useCallback(() => setIndex((i) => (list.length ? (i + 1) % list.length : 0)), [list.length])
   const prev = useCallback(() => setIndex((i) => (list.length ? (i - 1 + list.length) % list.length : 0)), [list.length])
@@ -141,10 +150,43 @@ export default function App() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(recs.filter((r) => r.mine))) } catch { /* sin storage */ }
   }, [recs])
 
-  // la primera vez que entrás, te pide elegir @usuario y avatar
+  // a quién seguís (para el filtro "Siguiendo")
   useEffect(() => {
-    if (onboarding) setProfileOpen(true)
-  }, [onboarding])
+    if (!hasBackend || !auth.userId) { setFollowingIds(new Set()); return }
+    let cancelled = false
+    fetchFollowingIds(auth.userId)
+      .then((ids) => { if (!cancelled) setFollowingIds(ids) })
+      .catch((e) => console.warn('No se pudo cargar a quién seguís', e))
+    return () => { cancelled = true }
+  }, [auth.userId])
+
+  // "?de=usuario": traer las recomendaciones de esa persona (y empezar por "&r=" si viene)
+  useEffect(() => {
+    if (!deUser) { setUserRecs(null); return }
+    if (!hasBackend) { setSearchParams({}, { replace: true }); return }
+    let cancelled = false
+    setUserRecs(null)
+    ;(async () => {
+      try {
+        const person = await fetchProfileByUsername(deUser)
+        const items = person ? await fetchRecommendationsByUser(person.id) : []
+        if (cancelled) return
+        if (!items.length) {
+          showToast(person ? `@${deUser} todavía no recomendó nada` : `No existe @${deUser}`)
+          setSearchParams({}, { replace: true })
+          return
+        }
+        setUserRecs(items)
+        const i = startAt ? items.findIndex((r) => r.id === startAt) : 0
+        setIndex(Math.max(0, i))
+      } catch (e) {
+        console.warn(e)
+        if (!cancelled) setSearchParams({}, { replace: true })
+      }
+    })()
+    return () => { cancelled = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deUser])
 
   // registrar cada escucha al dejar una canción (cuánto se escuchó y si llegó al final)
   const userIdRef = useRef(null)
@@ -199,20 +241,15 @@ export default function App() {
   const goNext = () => { unlock(); next() }
   const goPrev = () => { unlock(); prev() }
 
-  const anySheetOpen = sheetOpen || authOpen || profileOpen
+  const anySheetOpen = sheetOpen || account.sheetsOpen
   useNavigationInput({ stageRef, enabled: !anySheetOpen && list.length > 0, onNext: goNext, onPrev: goPrev, onToggle: toggle })
 
   useEffect(() => {
-    if (!anySheetOpen) return
-    const onEsc = (e) => {
-      if (e.key !== 'Escape') return
-      setSheetOpen(false)
-      setAuthOpen(false)
-      if (!onboarding) setProfileOpen(false)
-    }
+    if (!sheetOpen) return
+    const onEsc = (e) => e.key === 'Escape' && setSheetOpen(false)
     window.addEventListener('keydown', onEsc)
     return () => window.removeEventListener('keydown', onEsc)
-  }, [anySheetOpen, onboarding])
+  }, [sheetOpen])
 
   function pauseForSheet() {
     if (player.isPlaying) {
@@ -221,37 +258,29 @@ export default function App() {
     }
   }
 
-  function openAuth(reason = '') {
-    pauseForSheet()
-    setAuthReason(reason)
-    setAuthOpen(true)
-  }
-
-  // botón de cuenta: si entraste, abre tu perfil; si no, el panel para entrar
-  function openAccount() {
-    if (auth.profile) { pauseForSheet(); setProfileOpen(true); return }
-    // entraste, pero no se pudo leer tu perfil (por ejemplo, un problema de permisos en la base)
-    if (auth.userId) { showToast('No pudimos cargar tu perfil. Probá recargar la página.'); return }
-    openAuth()
-  }
-
-  async function signOut() {
-    await auth.signOut()
-    setProfileOpen(false)
-    showToast('Cerraste sesión')
-  }
+  // si se abre el panel para entrar o el de perfil, pausamos la música
+  useEffect(() => {
+    if (account.sheetsOpen) pauseForSheet()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [account.sheetsOpen])
 
   function changeFilter(c) {
-    const items = c === 'Todas' ? recs : recs.filter((r) => r.community === c)
-    if (!items.length) return showToast('Todavía no hay recomendaciones acá')
+    if (deUser && c === `@${deUser}`) return
+    let items
+    if (c === 'Todas') items = recs
+    else if (c === FOLLOWING) items = recs.filter((r) => followingIds.has(r.userId))
+    else items = recs.filter((r) => r.community === c)
+    if (!items.length) {
+      return showToast(c === FOLLOWING ? 'Todavía no seguís a nadie que haya recomendado algo' : 'Todavía no hay recomendaciones acá')
+    }
+    if (deUser) setSearchParams({})
     setFilter(c)
     setIndex(0)
   }
 
   function openSheet() {
     // con backend, para recomendar hay que entrar (y haber elegido @usuario)
-    if (hasBackend && !auth.userId) return openAuth('Para recomendar una canción necesitás una cuenta.')
-    if (hasBackend && onboarding) return setProfileOpen(true)
+    if (hasBackend && !account.requireAccount('Para recomendar una canción necesitás una cuenta.')) return
     pauseForSheet()
     setSheetOpen(true)
   }
@@ -272,6 +301,7 @@ export default function App() {
     }
     // la primera recomendación real reemplaza a los ejemplos
     setRecs((prev) => [published, ...prev.filter((r) => !(hasBackend && r.example))])
+    if (deUser) setSearchParams({})
     setFilter('Todas')
     setIndex(0)
     setSheetOpen(false)
@@ -286,14 +316,14 @@ export default function App() {
   return (
     <div className="app" ref={appRef}>
       <Header
-        communities={communities}
-        filter={filter}
+        filters={filters}
+        filter={deUser ? `@${deUser}` : filter}
         onFilter={changeFilter}
         onRecommend={openSheet}
         showAccount={hasBackend}
         profile={auth.profile?.onboarded ? auth.profile : null}
         signedIn={Boolean(auth.userId)}
-        onAccount={openAccount}
+        onAccount={account.openAccount}
       />
 
       <Controls
@@ -324,20 +354,6 @@ export default function App() {
       <RecommendationInfo rec={current} message={message} />
 
       <RecommendSheet open={sheetOpen} communities={communities} onClose={() => setSheetOpen(false)} onPublish={publish} />
-      {hasBackend && (
-        <>
-          <AuthSheet open={authOpen} reason={authReason} onClose={() => setAuthOpen(false)} onSend={auth.signInWithEmail} />
-          <ProfileSheet
-            open={profileOpen}
-            profile={auth.profile}
-            onboarding={onboarding}
-            onClose={() => setProfileOpen(false)}
-            onSave={auth.saveProfile}
-            onSignOut={signOut}
-          />
-        </>
-      )}
-      <Toast toast={toast} />
     </div>
   )
 }
