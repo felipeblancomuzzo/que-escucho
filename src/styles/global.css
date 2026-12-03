@@ -391,3 +391,92 @@ select.input {
   .avatar-grid { grid-template-columns: repeat(4, 1fr); }
   .header-actions { gap: 10px; }
 }
+
+/* ---------- Links nuevos (logo y @usuario de la nota) ---------- */
+a.logo { color: inherit; text-decoration: none; }
+.user-link { color: inherit; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+.user-link:hover { color: var(--accent); }
+
+/* ---------- Página de perfil ---------- */
+.app.profile-page { display: block; height: 100svh; overflow-y: auto; overflow-x: hidden; position: relative; }
+.profile-page .header { position: relative; z-index: 3; }
+
+/* el disco de la persona, cortado por el borde izquierdo, girando lento */
+.profile-disc {
+  --pd: min(76vh, 46vw);
+  position: fixed; left: 0; top: 54%; width: var(--pd); height: var(--pd);
+  transform: translate(-50%, -50%); z-index: 1; pointer-events: none;
+  filter: drop-shadow(0 40px 60px rgba(30, 20, 10, 0.28));
+}
+.pd-spin { width: 100%; height: 100%; animation: pd-spin 14s linear infinite; }
+.pd-spin .avatar { width: 100%; height: 100%; }
+@keyframes pd-spin { to { transform: rotate(360deg); } }
+
+.profile {
+  position: relative; z-index: 2;
+  margin-left: calc(min(76vh, 46vw) / 2 + clamp(24px, 5vw, 80px));
+  padding: clamp(28px, 7vh, 80px) 0 80px;
+  max-width: 880px;
+}
+.profile-eyebrow { font-size: 11px; font-weight: 700; letter-spacing: 1.6px; text-transform: uppercase; color: var(--muted); }
+.profile-name {
+  font-family: 'Anton', sans-serif; font-weight: 400; text-transform: uppercase; color: var(--accent);
+  font-size: clamp(44px, 9vw, 150px); line-height: 0.86; margin-top: 10px; word-break: break-all;
+  transform: scaleY(var(--stretch)); transform-origin: top left; margin-bottom: calc((var(--stretch) - 1) * 0.86em);
+}
+.profile-real { margin-top: 30px; font-size: 15px; color: var(--muted); }
+.profile-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 26px; }
+.profile-actions .pill { padding: 11px 18px; }
+.profile-actions .pill.solid { background: var(--ink); color: var(--bg); }
+.profile-actions .link { color: var(--muted); }
+
+.profile-tabs { display: flex; gap: 28px; margin-top: 40px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.profile-tab {
+  background: none; border: 0; cursor: pointer; padding: 0 0 12px; font-size: 11px; font-weight: 600; letter-spacing: 1.4px;
+  text-transform: uppercase; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px;
+  transition: color 0.2s, border-color 0.2s;
+}
+.profile-tab b { color: var(--ink); font-size: 15px; letter-spacing: 0; margin-right: 4px; }
+.profile-tab.on { color: var(--ink); border-color: var(--ink); }
+.profile-empty { margin-top: 28px; color: var(--muted); font-size: 14px; }
+
+/* recomendaciones como discos chiquitos */
+.rec-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 28px 22px; margin-top: 28px; }
+.rec-card {
+  background: none; border: 0; padding: 0; cursor: pointer; text-align: left; display: flex; flex-direction: column; gap: 4px;
+  color: inherit; font: inherit;
+}
+.rc-disc {
+  display: block; width: 100%; aspect-ratio: 1; border-radius: 50%; overflow: hidden; margin-bottom: 10px; position: relative;
+  box-shadow: 0 18px 30px -16px rgba(30, 20, 10, 0.5); transition: transform 0.5s var(--ease);
+}
+.rc-disc img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rc-disc::after { /* agujero del centro */
+  content: ''; position: absolute; left: 50%; top: 50%; width: 9%; height: 9%; border-radius: 50%; transform: translate(-50%, -50%);
+  background: var(--bg); box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.35);
+}
+.rec-card:hover .rc-disc { transform: rotate(-18deg) scale(1.03); }
+.rc-title { font-family: 'Anton', sans-serif; text-transform: uppercase; font-size: 20px; line-height: 1; color: var(--ink); }
+.rc-artist { font-size: 11px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); }
+.rc-note { font-size: 13px; line-height: 1.4; color: var(--ink); margin-top: 4px; }
+
+/* seguidores / siguiendo */
+.people { list-style: none; margin-top: 18px; }
+.people li { border-bottom: 1px solid var(--line); }
+.person { display: flex; align-items: center; gap: 14px; padding: 12px 0; color: inherit; text-decoration: none; }
+.person:hover .person-name { color: var(--accent); }
+.person-name { font-weight: 600; font-size: 15px; transition: color 0.2s; }
+.person-real { color: var(--muted); font-size: 13px; }
+
+.profile-message { min-height: 60vh; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 18px; max-width: 520px; }
+.profile-message p { font-size: 18px; }
+.profile-message .pill { text-decoration: none; color: inherit; }
+
+@media (max-width: 760px) {
+  .profile-disc { --pd: 62vw; top: calc(130px + 31vw); }
+  .profile { margin-left: 0; padding-top: calc(62vw + 100px); }
+  .rec-grid { grid-template-columns: repeat(2, 1fr); gap: 22px 16px; }
+  .rc-title { font-size: 17px; }
+}
+@media (prefers-reduced-motion: reduce) { .pd-spin { animation: none; } }
+@media (max-width: 760px) { .profile-disc { position: absolute; } } /* en el celular el disco sube con la página */

@@ -1,22 +1,23 @@
+import { Link } from 'react-router-dom'
 import Avatar from './Avatar'
 
-export default function Header({ communities, filter, onFilter, onRecommend, showAccount, profile, signedIn, onAccount }) {
+export default function Header({ filters = [], filter, onFilter, onRecommend, showAccount, profile, signedIn, onAccount }) {
   return (
     <header className="header">
-      <div className="logo">Qué escucho</div>
-      <nav className="filters" aria-label="Comunidades">
-        {['Todas', ...communities].map((c) => (
+      <Link to="/" className="logo">Qué escucho</Link>
+      <nav className="filters" aria-label="Filtros">
+        {filters.map((c) => (
           <button key={c} className={`filter ${c === filter ? 'on' : ''}`} onClick={() => onFilter(c)}>
             {c}
           </button>
         ))}
       </nav>
       <div className="header-actions">
-        <button className="pill" onClick={onRecommend}>+ Recomendar</button>
+        {onRecommend && <button className="pill" onClick={onRecommend}>+ Recomendar</button>}
         {showAccount && (
           profile
             ? (
-              <button className="account" onClick={onAccount} aria-label={`Tu perfil (@${profile.username})`}>
+              <button className="account" onClick={onAccount} aria-label={`Tu perfil (@${profile.username})`} title={`@${profile.username}`}>
                 <Avatar id={profile.avatar} size={36} />
               </button>
             )

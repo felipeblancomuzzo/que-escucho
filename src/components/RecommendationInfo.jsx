@@ -1,5 +1,7 @@
 import { useDelayedSwap } from '../hooks/useDelayedSwap'
+import { Link } from 'react-router-dom'
 import MarkedNote from './MarkedNote'
+import { hasBackend } from '../lib/supabase'
 
 /** Fila de abajo: por qué la recomienda, comunidad y artista */
 export default function RecommendationInfo({ rec, message }) {
@@ -23,7 +25,9 @@ export default function RecommendationInfo({ rec, message }) {
         <div className="why">
           <div className="icon"><i /></div>
           <div>
-            <div className="k">Por qué la recomienda {shown.user}</div>
+            <div className="k">Por qué la recomienda {hasBackend && !shown.example
+              ? <Link className="user-link" to={`/${shown.user}`}>{shown.user}</Link>
+              : shown.user}</div>
             {/* key: al cambiar de canción el trazo se vuelve a dibujar */}
             <div className="v" key={shown.id}><MarkedNote note={shown.note} /></div>
           </div>

@@ -1,10 +1,28 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom'
 import App from './App.jsx'
+import ProfilePage from './pages/ProfilePage.jsx'
+import { AccountProvider } from './context/AccountContext.jsx'
 import './styles/global.css'
+
+// "/@felipe" → perfil de felipe; cualquier otra dirección vuelve al inicio
+function HandleRoute() {
+  const { handle } = useParams()
+  if (handle?.startsWith('@') && handle.length > 1) return <ProfilePage username={handle.slice(1).toLowerCase()} />
+  return <Navigate to="/" replace />
+}
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <App />
+    <BrowserRouter>
+      <AccountProvider>
+        <Routes>
+          <Route path="/" element={<App />} />
+          <Route path="/:handle" element={<HandleRoute />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </AccountProvider>
+    </BrowserRouter>
   </StrictMode>
 )
