@@ -1,4 +1,5 @@
 import { useDelayedSwap } from '../hooks/useDelayedSwap'
+import { CAN_SET_VOLUME } from '../hooks/usePreviewPlayer'
 
 const pad = (n) => String(n).padStart(2, '0')
 
@@ -31,16 +32,19 @@ export default function Controls({ index, total, isPlaying, moment, volume, onTo
       <label className="volume" style={{ '--vol': `${volume * 100}%` }}>
         <button
           className="vol-icon"
-          onClick={() => onVolume(volume > 0 ? 0 : 0.8)}
+          onClick={(e) => { e.preventDefault(); onVolume(volume > 0 ? 0 : 0.8) }}
           aria-label={volume > 0 ? 'Silenciar' : 'Activar sonido'}
         >
           <VolumeIcon volume={volume} />
         </button>
-        <input
-          type="range" min="0" max="1" step="0.01" value={volume}
-          onChange={(e) => onVolume(parseFloat(e.target.value))}
-          aria-label="Volumen"
-        />
+        {/* en iPhone la barra no tendría efecto: queda solo el botón de silenciar */}
+        {CAN_SET_VOLUME && (
+          <input
+            type="range" min="0" max="1" step="0.01" value={volume}
+            onChange={(e) => onVolume(parseFloat(e.target.value))}
+            aria-label="Volumen"
+          />
+        )}
       </label>
     </div>
   )

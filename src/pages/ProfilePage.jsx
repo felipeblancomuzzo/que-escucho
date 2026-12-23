@@ -165,6 +165,8 @@ export default function ProfilePage({ username }) {
       </div>
 
       <main className="profile">
+        {/* en el celular, el disco va chiquito arriba (el grande del costado dejaba un hueco) */}
+        <div className="profile-mini" aria-hidden="true"><Avatar id={shown?.avatar} size="100%" /></div>
         <div className="profile-eyebrow">Perfil</div>
         <FitName name={shown?.username ?? username} />
         {shown?.display_name && <p className="profile-real">{shown.display_name}</p>}

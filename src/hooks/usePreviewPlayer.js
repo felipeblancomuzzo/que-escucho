@@ -31,6 +31,16 @@ function loadVolume() {
   } catch { return 0.8 }
 }
 
+// En iPhone/iPad el volumen del audio no se puede cambiar desde la página (siempre queda en 1):
+// ahí solo se puede silenciar, y el volumen se maneja con los botones del teléfono.
+export const CAN_SET_VOLUME = (() => {
+  try {
+    const a = new Audio()
+    a.volume = 0.5
+    return Math.abs(a.volume - 0.5) < 0.01
+  } catch { return false }
+})()
+
 export function usePreviewPlayer(onEnded) {
   const audioRef = useRef(null)
   const [volume, setVolumeState] = useState(loadVolume)
@@ -39,7 +49,10 @@ export function usePreviewPlayer(onEnded) {
   const onEndedRef = useRef(onEnded)
   const [isPlaying, setIsPlaying] = useState(false)
 
-  if (audioRef.current === null) audioRef.current = new Audio()
+  if (audioRef.current === null) {
+    audioRef.current = new Audio()
+    if (!CAN_SET_VOLUME) audioRef.current.muted = volume === 0
+  }
 
   useEffect(() => {
     onEndedRef.current = onEnded
@@ -114,8 +127,9 @@ export function usePreviewPlayer(onEnded) {
     volumeRef.current = v
     setVolumeState(v)
     const audio = audioRef.current
-    if (!audio.paused) {
-      try { audio.volume = v } catch { /* iOS */ }
+    if (!CAN_SET_VOLUME) audio.muted = v === 0 // iPhone: solo silenciar o no
+    else if (!audio.paused) {
+      try { audio.volume = v } catch { /* por las dudas */ }
     }
     try { localStorage.setItem(VOLUME_KEY, String(v)) } catch { /* sin storage */ }
   }, [])

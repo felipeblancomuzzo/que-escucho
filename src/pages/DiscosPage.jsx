@@ -74,7 +74,8 @@ function AlbumTitle({ text }) {
         let best = null
         for (let i = 1; i < words.length; i++) {
           const pair = [words.slice(0, i).join(' '), words.slice(i).join(' ')]
-          const s = (100 * w) / Math.max(...pair.map(widthAt100))
+          const [w1, w2] = pair.map(widthAt100)
+          const s = Math.min((100 * w) / w1, (100 * w * 0.86) / w2) // el de abajo, corrido a la derecha
           if (!best || s > best.size) best = { lines: pair, size: s }
         }
         if (best.size > size) ({ lines, size } = best)
@@ -89,7 +90,7 @@ function AlbumTitle({ text }) {
   }, [text])
 
   return (
-    <h1 className="album-title" ref={boxRef} aria-label={text}>
+    <h1 className={`album-title ${layout.lines.length > 1 ? 'two' : ''}`} ref={boxRef} aria-label={text}>
       <span className="at-probe" ref={measureRef} aria-hidden="true" />
       {layout.lines.map((l, i) => (
         <span key={`${text}-${i}`} className="at-line" style={{ fontSize: layout.size, animationDelay: `${i * 90}ms` }} aria-hidden="true">{l}</span>
