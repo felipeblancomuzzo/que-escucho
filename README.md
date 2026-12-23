@@ -41,8 +41,8 @@ Para activar usuarios, perfiles y recomendaciones compartidas:
 5. En **Project Settings → API** copiá la *Project URL* y la *anon public key*:
    - Para tu compu: copiá `.env.example` como `.env.local` y pegalas ahí. Reiniciá `npm run dev`.
    - Para Vercel: en el proyecto, **Settings → Environment Variables**, creá `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` y volvé a publicar.
-6. Creá también la variable `VITE_ACCOUNTS_EMAIL` (en `.env.local` y en Vercel) con un Gmail creado solo para esto,
-   por ejemplo `queescucho.cuentas@gmail.com`. Es la base de los emails internos de las cuentas.
+6. (Opcional) `VITE_ACCOUNTS_EMAIL` cambia la base de los emails internos. Si no la ponés, usa `queescucho.cuentas@gmail.com`;
+   no hace falta que esa casilla exista, porque nunca se le manda nada.
 
 Si alguien se olvida la contraseña, no la puede recuperar sola (el email es interno). Se la podés cambiar vos en
 **SQL Editor**, poniendo su @usuario y la contraseña nueva:

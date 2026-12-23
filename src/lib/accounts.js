@@ -1,9 +1,10 @@
 // Cuentas con usuario y contraseña.
-// Supabase necesita un email por cuenta: armamos uno interno a partir de VITE_ACCOUNTS_EMAIL
-// (por ejemplo queescucho.cuentas@gmail.com → queescucho.cuentas+qe-k3j9x0a1bc@gmail.com).
-// Nadie lo ve y no se le manda nada (en Supabase, "Confirm email" tiene que estar apagado).
+// Supabase necesita un email por cuenta: armamos uno interno (queescucho.cuentas+qe-k3j9x0a1@gmail.com).
+// Nadie lo ve y nunca se le manda nada (en Supabase, "Confirm email" tiene que estar apagado),
+// así que no hace falta que esa casilla exista: solo tiene que ser de un dominio que Supabase acepte.
+// Se puede cambiar con VITE_ACCOUNTS_EMAIL, pero no es necesario.
 
-export const ACCOUNTS_EMAIL = (import.meta.env.VITE_ACCOUNTS_EMAIL || '').trim()
+export const ACCOUNTS_EMAIL = (import.meta.env.VITE_ACCOUNTS_EMAIL || 'queescucho.cuentas@gmail.com').trim()
 
 // solo minúsculas, números, punto y guion bajo (igual que la regla de la base)
 export const cleanUsername = (v) => v.toLowerCase().replace(/^@/, '').replace(/[^a-z0-9._]/g, '').slice(0, 20)
