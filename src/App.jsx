@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import Header from './components/Header'
 import VinylCarousel from './components/VinylCarousel'
 import Controls from './components/Controls'
@@ -10,16 +10,16 @@ import { COMMUNITIES, SEED } from './data/seed'
 import { searchSongs } from './services/itunes'
 import { hasBackend } from './lib/supabase'
 import {
-  fetchFollowingIds, fetchGroups, fetchProfileByUsername, fetchRecommendations, fetchRecommendationsByUser,
-  logPlay, publishRecommendation,
+  fetchFollowingIds, fetchGroups, fetchProfileByUsername, fetchRecommendations, fetchRecommendationsByUser, logPlay,
 } from './services/db'
+import { ALBUMS_KEY, publishAny, saveDemo } from './services/publish'
 import { useAccount } from './context/AccountContext'
 import { usePreviewPlayer } from './hooks/usePreviewPlayer'
 import { useAlbumColor } from './hooks/useAlbumColor'
 import { useNavigationInput } from './hooks/useNavigationInput'
 import { useParallax } from './hooks/useParallax'
 
-const STORAGE_KEY = 'qe_recs'
+const STORAGE_KEY = 'qe_recs' // el mismo que SONGS_KEY de services/publish
 const FOLLOWING = 'Siguiendo'
 const SEEN_KEY = 'qe_seen'
 
@@ -66,6 +66,7 @@ export default function App() {
   const account = useAccount()
   const { auth, onboarding, showToast } = account
   const [searchParams, setSearchParams] = useSearchParams()
+  const navigate = useNavigate()
   const deUser = searchParams.get('de')             // "?de=felipe": escuchar las recomendaciones de felipe
   const startAt = searchParams.get('r')             // "&r=<id>": empezar por esa recomendación
 
@@ -286,18 +287,21 @@ export default function App() {
   }
 
   async function publish(rec) {
-    let published = rec
-    if (hasBackend) {
-      try {
-        const group = groups.find((g) => g.name === rec.community)
-        published = await publishRecommendation({
-          userId: auth.userId, song: rec, note: rec.note, moment: rec.moment, groupId: group?.id,
-        })
-      } catch (e) {
-        console.warn(e)
-        showToast('No se pudo publicar. Probá de nuevo.')
-        return
-      }
+    let published
+    try {
+      published = await publishAny(rec, { userId: auth.userId, groups })
+    } catch (e) {
+      console.warn(e)
+      showToast('No se pudo publicar. Probá de nuevo.')
+      return
+    }
+    // un disco: va a la sección Discos, donde aparece primero
+    if (rec.kind === 'album') {
+      if (!hasBackend) saveDemo(ALBUMS_KEY, published)
+      setSheetOpen(false)
+      showToast('Disco recomendado')
+      navigate('/discos')
+      return
     }
     // la primera recomendación real reemplaza a los ejemplos
     setRecs((prev) => [published, ...prev.filter((r) => !(hasBackend && r.example))])

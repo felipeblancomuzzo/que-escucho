@@ -86,18 +86,25 @@ export function usePreviewPlayer(onEnded) {
    * Cambia de tema a mitad de la transición visual.
    * shouldPlay es una función para leer el estado más nuevo (si el usuario ya habilitó el sonido).
    * Devuelve true/false según si pudo reproducir, o undefined si quedó cancelado.
+   * gap/settle: esperas en ms (en la lista de temas de un disco usamos esperas cortas, para que responda al toque).
    */
-  const changeTrack = useCallback(async (url, shouldPlay) => {
+  const changeTrack = useCallback(async (url, shouldPlay, { gap = 650, settle = 250 } = {}) => {
     const audio = audioRef.current
     const seq = ++seqRef.current
-    if (!audio.paused) fade(audio, 0, 300)
-    await wait(650)
-    if (seq !== seqRef.current) return undefined
+    // con gap y settle en 0 no hay esperas: el play() ocurre dentro del mismo toque
+    // (los celulares, sobre todo iPhone, solo dejan sonar audio si arranca directo desde un toque)
+    if (gap) {
+      if (!audio.paused) fade(audio, 0, Math.min(300, gap))
+      await wait(gap)
+      if (seq !== seqRef.current) return undefined
+    }
     audio.pause()
     audio.src = url
     audio.load()
-    await wait(250)
-    if (seq !== seqRef.current) return undefined
+    if (settle) {
+      await wait(settle)
+      if (seq !== seqRef.current) return undefined
+    }
     if (!shouldPlay()) return undefined
     return play()
   }, [play])

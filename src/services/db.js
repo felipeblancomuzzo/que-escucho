@@ -190,3 +190,84 @@ export async function fetchFollowingIds(userId) {
   if (error) throw error
   return new Set(data.map((row) => row.following_id))
 }
+
+// ---------- Discos (etapa 3) ----------
+
+// Fila de la vista album_cards → formato de la app
+export function toAlbumRec(c) {
+  return {
+    id: c.id,
+    kind: 'album',
+    collectionId: c.collection_id,
+    title: c.title,
+    artist: c.artist,
+    genre: c.genre,
+    year: c.year,
+    art: c.art_url,
+    thumb: c.art_url?.replace('600x600bb', '100x100bb'),
+    trackCount: c.track_count,
+    favoriteTrackId: c.favorite_track_id,
+    favoriteTrackTitle: c.favorite_track_title,
+    note: c.note,
+    moment: c.moment || 'Cualquier momento',
+    community: c.group_name || 'General',
+    groupId: c.group_id,
+    userId: c.user_id,
+    user: `@${c.username}`,
+    avatar: c.avatar,
+    timesRecommended: c.times_recommended,
+  }
+}
+
+export async function fetchAlbumRecommendations(limit = 100) {
+  const { data, error } = await supabase
+    .from('album_cards')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(limit)
+  if (error) throw error
+  return data.map(toAlbumRec)
+}
+
+/** Igual que con las canciones: guarda el disco, te une al grupo, guarda la recomendación y la devuelve */
+export async function publishAlbumRecommendation({ userId, album, note, moment, groupId, favorite }) {
+  const { error: albumError } = await supabase.from('albums').upsert(
+    {
+      collection_id: album.collectionId,
+      title: album.title,
+      artist: album.artist,
+      genre: album.genre,
+      year: album.year,
+      art_url: album.art,
+      track_count: album.trackCount,
+    },
+    { onConflict: 'collection_id', ignoreDuplicates: true }
+  )
+  if (albumError) throw albumError
+
+  if (groupId) {
+    const { error: joinError } = await supabase
+      .from('group_members')
+      .upsert({ group_id: groupId, user_id: userId }, { onConflict: 'group_id,user_id', ignoreDuplicates: true })
+    if (joinError) throw joinError
+  }
+
+  const { data, error } = await supabase
+    .from('album_recommendations')
+    .insert({
+      user_id: userId,
+      collection_id: album.collectionId,
+      note,
+      moment: moment || null,
+      group_id: groupId || null,
+      favorite_track_id: favorite?.trackId ?? null,
+      favorite_track_title: favorite?.title ?? null,
+    })
+    .select('id')
+    .single()
+  if (error) throw error
+
+  const { data: card, error: cardError } = await supabase.from('album_cards').select('*').eq('id', data.id).single()
+  if (cardError) throw cardError
+  return toAlbumRec(card)
+}

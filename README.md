@@ -28,6 +28,7 @@ Para activar usuarios, perfiles y recomendaciones compartidas:
 2. En **SQL Editor**, pegá y corré, en orden:
    - `supabase/migrations/0001_init.sql`: crea las tablas, las reglas de seguridad y los grupos iniciales.
    - `supabase/migrations/0002_grants.sql`: da los permisos para que la app pueda usar las tablas (los proyectos nuevos de Supabase ya no los dan solos).
+   - `supabase/migrations/0003_discos.sql`: suma los discos (recomendaciones de discos enteros, con tema favorito).
 3. En **Authentication → URL Configuration**:
    - *Site URL*: la dirección de Vercel (por ejemplo `https://que-escucho.vercel.app`)
    - *Redirect URLs*: agregá también `http://localhost:5173/**` y `https://*.vercel.app/**` (para las vistas previas)
