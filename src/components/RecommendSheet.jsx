@@ -25,6 +25,8 @@ export default function RecommendSheet({ open, communities, onClose, onPublish, 
   const peekAudio = useRef(null)
   const inputRef = useRef(null)
   const noteRef = useRef(null)
+  const [publishing, setPublishing] = useState(false)
+  const publishingRef = useRef(false) // para que un doble toque no publique dos veces
 
   if (peekAudio.current === null) peekAudio.current = new Audio()
 
@@ -104,10 +106,21 @@ export default function RecommendSheet({ open, communities, onClose, onPublish, 
 
   const canPublish = picked && note.trim().length >= 3
 
-  function publish() {
-    if (!canPublish) return
+  // deja el panel vacío, listo para otra recomendación
+  function reset() {
+    peekAudio.current.pause()
+    setPeekingId(null)
+    setQuery(''); setResults([]); setStatus('idle'); setPicked(null)
+    setNote(''); setMoment(''); setCommunity(communities[0]); setHighlight(-1)
+    setTracks(null); setFavoriteId('')
+  }
+
+  async function publish() {
+    if (!canPublish || publishingRef.current) return
+    publishingRef.current = true
+    setPublishing(true)
     const favorite = tracks?.find((t) => t.trackId === favoriteId) || null
-    onPublish({
+    const ok = await onPublish({
       ...picked,
       kind,
       favoriteTrackId: favorite?.trackId ?? null,
@@ -119,6 +132,9 @@ export default function RecommendSheet({ open, communities, onClose, onPublish, 
       user: '@vos',
       mine: true,
     })
+    publishingRef.current = false
+    setPublishing(false)
+    if (ok !== false) reset() // publicado: se borra todo; si falló, queda lo escrito para reintentar
   }
 
   return (
@@ -210,7 +226,7 @@ export default function RecommendSheet({ open, communities, onClose, onPublish, 
 
         <div className="actions">
           <button className="pill" onClick={onClose}>Cancelar</button>
-          <button className="pill solid" disabled={!canPublish} onClick={publish}>Publicar</button>
+          <button className="pill solid" disabled={!canPublish || publishing} onClick={publish}>{publishing ? 'Publicando…' : 'Publicar'}</button>
         </div>
       </aside>
     </>
