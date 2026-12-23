@@ -11,8 +11,9 @@ import { COMMUNITIES, SEED } from './data/seed'
 import { searchSongs } from './services/itunes'
 import { hasBackend } from './lib/supabase'
 import {
-  fetchFollowingIds, fetchGroups, fetchProfileByUsername, fetchRecommendations, fetchRecommendationsByUser, logPlay,
+  fetchFollowingIds, fetchGroups, fetchHeardIds, fetchProfileByUsername, fetchRecommendations, fetchRecommendationsByUser, logPlay,
 } from './services/db'
+import { HEARD_MS, rankFeed } from './lib/feed'
 import { ALBUMS_KEY, publishAny, saveDemo } from './services/publish'
 import { useAccount } from './context/AccountContext'
 import { usePreviewPlayer } from './hooks/usePreviewPlayer'
@@ -30,11 +31,14 @@ function loadSaved() {
   try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]') } catch { return [] }
 }
 
-// sin cuenta: lo escuchado se guarda en el navegador (para el feed que no repite, etapa 4)
+// lo escuchado también se guarda en el navegador (sin cuenta es lo único que hay; con cuenta, se suma a la base)
+function loadSeen() {
+  try { return new Set(JSON.parse(localStorage.getItem(SEEN_KEY) || '[]')) } catch { return new Set() }
+}
 function rememberSeen(id) {
   try {
     const seen = JSON.parse(localStorage.getItem(SEEN_KEY) || '[]').filter((x) => x !== id)
-    localStorage.setItem(SEEN_KEY, JSON.stringify([id, ...seen].slice(0, 500)))
+    localStorage.setItem(SEEN_KEY, JSON.stringify([id, ...seen].slice(0, 1000)))
   } catch { /* sin storage */ }
 }
 
@@ -63,6 +67,10 @@ export default function App() {
   const [groups, setGroups] = useState([])          // grupos de la base (con backend)
   const [followingIds, setFollowingIds] = useState(() => new Set())
   const [userRecs, setUserRecs] = useState(null)    // recomendaciones de una persona (?de=usuario)
+  const [heardDb, setHeardDb] = useState(null)      // lo que ya escuchaste según la base (null: todavía no se sabe)
+  const [order, setOrder] = useState(null)          // el orden del feed: ids (se arma una vez y queda fijo mientras escuchás)
+  const [heardSnap, setHeardSnap] = useState(() => new Set()) // lo escuchado cuando se armó el orden
+  const [seed] = useState(() => Date.now())         // el azar del feed cambia en cada visita
 
   const account = useAccount()
   const { auth, onboarding, showToast } = account
@@ -84,13 +92,29 @@ export default function App() {
   const unlockedRef = useRef(false)    // el navegador exige un primer toque para reproducir con sonido
   const userPausedRef = useRef(false)
 
+  // el feed: las recomendaciones en el orden armado (las que llegaron después, al principio)
+  const feed = useMemo(() => {
+    if (!order) return recs
+    const pos = new Map(order.map((id, i) => [id, i]))
+    return [...recs].sort((a, b) => (pos.get(a.id) ?? -1) - (pos.get(b.id) ?? -1))
+  }, [recs, order])
+
   const list = useMemo(() => {
     if (deUser) return userRecs ?? []
-    if (filter === 'Todas') return recs
-    if (filter === FOLLOWING) return recs.filter((r) => followingIds.has(r.userId))
-    return recs.filter((r) => r.community === filter)
-  }, [recs, filter, followingIds, deUser, userRecs])
+    if (filter === 'Todas') return feed
+    if (filter === FOLLOWING) return feed.filter((r) => followingIds.has(r.userId))
+    return feed.filter((r) => r.community === filter)
+  }, [feed, filter, followingIds, deUser, userRecs])
   const current = list[index]
+
+  const myId = auth.userId
+  const isHeard = useCallback((r) => heardSnap.has(r.id) || (myId && r.userId === myId), [heardSnap, myId])
+  // dónde empiezan las que ya escuchaste (solo si antes hay alguna nueva)
+  const firstHeard = useMemo(() => {
+    if (deUser) return -1
+    const i = list.findIndex(isHeard)
+    return i > 0 && list.slice(i).every(isHeard) ? i : i === 0 ? 0 : -1
+  }, [list, isHeard, deUser])
 
   // datos para las anotaciones sobre el disco
   const notes = useMemo(() => {
@@ -98,12 +122,14 @@ export default function App() {
     const count = recs.filter((r) => r.trackId === current.trackId).length
     const shorten = (t) => (t && t.length > 26 ? `${t.slice(0, 25)}…` : t)
     return [
+      myId && current.userId === myId ? { label: 'La recomendaste vos', value: '' }
+        : !deUser && isHeard(current) && { label: 'Ya la escuchaste', value: '' },
       current.year && { label: 'Año', value: current.year },
       current.album && { label: 'Álbum', value: shorten(current.album) },
       current.genre && { label: 'Género', value: current.genre },
       { label: 'Recomendada por', value: (current.timesRecommended ?? count) === 1 ? '1 persona' : `${current.timesRecommended ?? count} personas` },
     ].filter(Boolean)
-  }, [current, recs])
+  }, [current, recs, deUser, isHeard, myId])
 
   const next = useCallback(() => setIndex((i) => (list.length ? (i + 1) % list.length : 0)), [list.length])
   const prev = useCallback(() => setIndex((i) => (list.length ? (i - 1 + list.length) % list.length : 0)), [list.length])
@@ -151,6 +177,47 @@ export default function App() {
     if (hasBackend) return
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(recs.filter((r) => r.mine))) } catch { /* sin storage */ }
   }, [recs])
+
+  // lo que ya escuchaste, según la base (con cuenta)
+  useEffect(() => {
+    if (!hasBackend || !auth.userId) { setHeardDb(new Set()); return }
+    let cancelled = false
+    fetchHeardIds(auth.userId, HEARD_MS)
+      .then((ids) => { if (!cancelled) setHeardDb(ids) })
+      .catch((e) => { console.warn('No se pudo cargar lo que ya escuchaste', e); if (!cancelled) setHeardDb(new Set()) })
+    return () => { cancelled = true }
+  }, [auth.userId])
+
+  // armar el orden del feed. Se rehace al cargar los datos, pero solo mientras no empezaste a escuchar:
+  // después queda fijo para que la canción no cambie sola (se vuelve a armar en la próxima visita).
+  const rerank = useCallback(() => {
+    const heard = new Set([...loadSeen(), ...(heardDb ?? [])])
+    setHeardSnap(heard)
+    setOrder(rankFeed(recs, { heard, following: followingIds, myId: auth.userId, seed }).list.map((r) => r.id))
+  }, [recs, heardDb, followingIds, auth.userId, seed])
+
+  const recsLoaded = status === 'ready'
+  const orderedFor = useRef('')
+  useEffect(() => {
+    if (!recsLoaded || heardDb === null) return
+    const key = `${recs.length}:${heardDb.size}:${followingIds.size}:${auth.userId}`
+    if (orderedFor.current === key) return
+    if (orderedFor.current && unlockedRef.current) return // ya estás escuchando: no lo reordenamos
+    orderedFor.current = key
+    rerank()
+    setIndex(0)
+  }, [recsLoaded, recs.length, heardDb, followingIds, auth.userId, rerank])
+
+  // al llegar a la parte de las que ya escuchaste, avisamos una vez
+  const warnedRef = useRef(false)
+  useEffect(() => {
+    if (warnedRef.current || firstHeard < 0 || index !== firstHeard || !current) return
+    // si todo lo "escuchado" son tus propias recomendaciones, no hay nada que avisar
+    if (firstHeard === 0 && !list.some((r) => heardSnap.has(r.id))) return
+    warnedRef.current = true
+    showToast(firstHeard === 0 ? 'Ya escuchaste todo lo que hay. Volvemos a pasar las mejores' : 'Ya escuchaste todo lo nuevo. Ahora vuelven las que ya escuchaste')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [index, firstHeard, current?.id])
 
   // a quién seguís (para el filtro "Siguiendo")
   useEffect(() => {
@@ -201,9 +268,11 @@ export default function App() {
       const listenedMs = player.getPosition()
       const completed = completedRef.current
       if (!unlockedRef.current || (listenedMs < 1000 && !completed)) return
-      if (rec.example || !hasBackend) { rememberSeen(rec.id); return }
-      if (userIdRef.current) logPlay({ userId: userIdRef.current, recommendationId: rec.id, listenedMs, completed })
-      else rememberSeen(rec.id)
+      // cuenta como escuchada con 10 segundos (o si llegó al final)
+      if (completed || listenedMs >= HEARD_MS) rememberSeen(rec.id)
+      if (hasBackend && !rec.example && userIdRef.current) {
+        logPlay({ userId: userIdRef.current, recommendationId: rec.id, listenedMs, completed })
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current?.id])
@@ -278,6 +347,7 @@ export default function App() {
     if (deUser) setSearchParams({})
     setFilter(c)
     setIndex(0)
+    warnedRef.current = false
   }
 
   function openSheet() {
@@ -304,8 +374,9 @@ export default function App() {
       navigate('/discos')
       return
     }
-    // la primera recomendación real reemplaza a los ejemplos
+    // la primera recomendación real reemplaza a los ejemplos; la nueva va primera en el feed
     setRecs((prev) => [published, ...prev.filter((r) => !(hasBackend && r.example))])
+    setOrder((o) => (o ? [published.id, ...o] : o))
     if (deUser) setSearchParams({})
     setFilter('Todas')
     setIndex(0)
