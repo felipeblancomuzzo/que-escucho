@@ -26,7 +26,7 @@ export function toRec(c) {
   }
 }
 
-export async function fetchRecommendations(limit = 100) {
+export async function fetchRecommendations(limit = 300) {
   const { data, error } = await supabase
     .from('recommendation_cards')
     .select('*')
@@ -88,7 +88,7 @@ export async function publishRecommendation({ userId, song, note, moment, groupI
   return toRec(card)
 }
 
-// Registra que alguien escuchó una recomendación (para el feed que no repite, etapa 4)
+// Registra que alguien escuchó una recomendación (para el feed que no repite)
 export async function logPlay({ userId, recommendationId, listenedMs, completed }) {
   const { error } = await supabase.from('plays').insert({
     user_id: userId,
@@ -337,4 +337,18 @@ export async function fetchLikedByUser(userId, limit = 60) {
   }
   const [songs, albums] = await Promise.all([load('song'), load('album')])
   return [...songs, ...albums].sort((a, b) => (a.likedAt < b.likedAt ? 1 : -1)).slice(0, limit)
+}
+
+// ---------- Feed (etapa 5) ----------
+
+/** Ids de lo que ya escuchaste (al menos minMs, o hasta el final) */
+export async function fetchHeardIds(userId, minMs = 10000) {
+  const { data, error } = await supabase
+    .from('plays')
+    .select('recommendation_id, listened_ms, completed')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(3000)
+  if (error) throw error
+  return new Set(data.filter((p) => p.completed || p.listened_ms >= minMs).map((p) => p.recommendation_id))
 }
