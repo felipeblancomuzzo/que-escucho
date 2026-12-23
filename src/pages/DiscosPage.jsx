@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import Header from '../components/Header'
 import MarkedNote from '../components/MarkedNote'
 import RecommendSheet from '../components/RecommendSheet'
+import LikeButton from '../components/LikeButton'
 import { COMMUNITIES, SEED_ALBUMS } from '../data/seed'
 import { fetchAlbumTracks, searchAlbums } from '../services/itunes'
 import { fetchAlbumRecommendations, fetchGroups } from '../services/db'
@@ -123,6 +124,7 @@ export default function DiscosPage() {
   const account = useAccount()
   const { auth, showToast } = account
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const discRef = useRef(null)
   const unlockedRef = useRef(false)
 
@@ -209,6 +211,16 @@ export default function DiscosPage() {
     pendingStartRef.current = false
     playTrack(favorite?.preview ? favorite : playable[0], {})
   }, [tracks, favorite, playable, playTrack])
+
+  // /discos?d=<id>: abre directo ese disco (por ejemplo, desde un perfil)
+  const wantedId = searchParams.get('d')
+  useEffect(() => {
+    if (!wantedId || !albums.length) return
+    const i = albums.findIndex((a) => String(a.id) === wantedId)
+    if (i < 0 && status !== 'ready') return // todavía cargando
+    if (i >= 0) { setFilter(ALL); setIndex(i) }
+    setSearchParams({}, { replace: true })
+  }, [wantedId, albums, status, setSearchParams])
 
   const nextAlbum = useCallback(() => setIndex((i) => (list.length ? (i + 1) % list.length : 0)), [list.length])
   const prevAlbum = useCallback(() => setIndex((i) => (list.length ? (i - 1 + list.length) % list.length : 0)), [list.length])
@@ -329,9 +341,12 @@ export default function DiscosPage() {
             </div>
 
             <div className="album-controls">
-              <button className="pill solid" onClick={toggle} disabled={!playable.length}>
-                {playingNow ? <><PauseIcon /> Pausa</> : <><PlayIcon /> {trackId ? 'Seguir' : favorite?.preview ? 'Escuchar su favorita' : 'Escuchar el disco'}</>}
-              </button>
+              <div className="album-play">
+                <button className="pill solid" onClick={toggle} disabled={!playable.length}>
+                  {playingNow ? <><PauseIcon /> Pausa</> : <><PlayIcon /> {trackId ? 'Seguir' : favorite?.preview ? 'Escuchar su favorita' : 'Escuchar el disco'}</>}
+                </button>
+                <LikeButton rec={current} />
+              </div>
               <div className="album-nav">
                 <button className="round" onClick={prevAlbum} aria-label="Disco anterior"><Arrow dir="prev" /></button>
                 <span className="count">{String(index + 1).padStart(2, '0')} / {String(list.length).padStart(2, '0')}</span>

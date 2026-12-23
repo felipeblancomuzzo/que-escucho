@@ -14,7 +14,7 @@ function VolumeIcon({ volume }) {
 }
 
 /** Fila chica arriba del título: número de tema, play/pausa, momento y volumen */
-export default function Controls({ index, total, isPlaying, moment, volume, onToggle, onVolume }) {
+export default function Controls({ index, total, isPlaying, moment, volume, onToggle, onVolume, children }) {
   const [shownMoment, isOut] = useDelayedSwap(moment)
 
   return (
@@ -24,6 +24,7 @@ export default function Controls({ index, total, isPlaying, moment, volume, onTo
         <button className="play-toggle" onClick={onToggle} aria-label={isPlaying ? 'Pausar' : 'Reproducir'}>
           {isPlaying ? 'Pausa' : 'Play'}
         </button>
+        {children /* el corazón de la canción actual */}
         <span className={`moment fade ${isOut ? 'out' : ''}`}>{shownMoment}</span>
       </div>
 

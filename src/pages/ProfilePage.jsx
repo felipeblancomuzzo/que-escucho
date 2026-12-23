@@ -7,13 +7,14 @@ import { findAvatar } from '../data/avatars'
 import { hasBackend } from '../lib/supabase'
 import { useAccount } from '../context/AccountContext'
 import {
-  fetchFollowers, fetchFollowing, fetchProfileByUsername, fetchProfileStats, fetchRecommendationsByUser,
-  follow, isFollowing, unfollow,
+  fetchAlbumRecommendationsByUser, fetchFollowers, fetchFollowing, fetchLikedByUser, fetchProfileByUsername,
+  fetchProfileStats, fetchRecommendationsByUser, follow, isFollowing, unfollow,
 } from '../services/db'
 
 // one: cómo se dice cuando el número es 1
 const TABS = [
   { id: 'recs', label: 'Recomendaciones', one: 'Recomendación', stat: 'recommendations' },
+  { id: 'likes', label: 'Le gustan', own: 'Me gustan', one: 'Le gusta', ownOne: 'Me gusta', stat: 'likes' },
   { id: 'followers', label: 'Seguidores', one: 'Seguidor', stat: 'followers' },
   { id: 'following', label: 'Siguiendo', one: 'Siguiendo', stat: 'following' },
 ]
@@ -26,6 +27,20 @@ function usePageColors(avatarId) {
     root.setProperty('--ink', '#1c1c1a')
     root.setProperty('--accent', findAvatar(avatarId).accent)
   }, [avatarId])
+}
+
+// tarjeta de una canción o un disco (en las recomendaciones y en "me gustan")
+function RecCard({ rec, onOpen }) {
+  const album = rec.kind === 'album'
+  return (
+    <button className={`rec-card ${album ? 'is-album' : ''}`} onClick={onOpen}>
+      <span className="rc-disc"><img src={rec.art} alt="" loading="lazy" /></span>
+      {album && <span className="rc-kind">Disco</span>}
+      <span className="rc-title">{rec.title}</span>
+      <span className="rc-artist">{rec.artist}</span>
+      <span className="rc-note">“{rec.note}”</span>
+    </button>
+  )
 }
 
 function PersonList({ people, empty }) {
@@ -57,7 +72,7 @@ export default function ProfilePage({ username }) {
   const [stats, setStats] = useState(null)
   const [recs, setRecs] = useState(null)
   const [tab, setTab] = useState('recs')
-  const [people, setPeople] = useState({ followers: null, following: null })
+  const [people, setPeople] = useState({ followers: null, following: null, likes: null })
   const [followed, setFollowed] = useState(false)
   const [busy, setBusy] = useState(false)
 
@@ -72,7 +87,7 @@ export default function ProfilePage({ username }) {
     let cancelled = false
     setStatus('loading')
     setProfile(null); setStats(null); setRecs(null); setTab('recs')
-    setPeople({ followers: null, following: null })
+    setPeople({ followers: null, following: null, likes: null })
     ;(async () => {
       try {
         const p = await fetchProfileByUsername(username)
@@ -80,10 +95,13 @@ export default function ProfilePage({ username }) {
         if (!p) { setStatus('notfound'); return }
         setProfile(p)
         setStatus('ready')
-        const [st, items] = await Promise.all([fetchProfileStats(p.id), fetchRecommendationsByUser(p.id)])
+        const [st, songs, albums] = await Promise.all([
+          fetchProfileStats(p.id), fetchRecommendationsByUser(p.id), fetchAlbumRecommendationsByUser(p.id).catch(() => []),
+        ])
         if (cancelled) return
         setStats(st)
-        setRecs(items)
+        // canciones y discos juntos, de la más nueva a la más vieja
+        setRecs([...songs, ...albums].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)))
       } catch (e) {
         console.warn(e)
         if (!cancelled) setStatus('error')
@@ -111,12 +129,18 @@ export default function ProfilePage({ username }) {
   useEffect(() => {
     if (!profile || tab === 'recs' || people[tab]) return
     let cancelled = false
-    const load = tab === 'followers' ? fetchFollowers : fetchFollowing
+    const load = { followers: fetchFollowers, following: fetchFollowing, likes: fetchLikedByUser }[tab]
     load(profile.id)
       .then((list) => { if (!cancelled) setPeople((prev) => ({ ...prev, [tab]: list })) })
       .catch((e) => { console.warn(e); if (!cancelled) setPeople((prev) => ({ ...prev, [tab]: [] })) })
     return () => { cancelled = true }
   }, [tab, profile, people])
+
+  // abrir una canción (en el inicio, con las de quien la recomendó) o un disco (en Discos)
+  function openRec(r) {
+    if (r.kind === 'album') navigate(`/discos?d=${r.id}`)
+    else navigate(`/?de=${r.user.replace(/^@/, '')}&r=${r.id}`)
+  }
 
   async function toggleFollow() {
     if (!account.requireAccount('Para seguir a alguien necesitás una cuenta.')) return
@@ -200,7 +224,7 @@ export default function ProfilePage({ username }) {
               key={t.id} role="tab" aria-selected={tab === t.id}
               className={`profile-tab ${tab === t.id ? 'on' : ''}`} onClick={() => setTab(t.id)}
             >
-              <b>{stats ? stats[t.stat] : '–'}</b> {stats?.[t.stat] === 1 ? t.one : t.label}
+              <b>{stats ? stats[t.stat] : '–'}</b> {stats?.[t.stat] === 1 ? (isOwn && t.ownOne) || t.one : (isOwn && t.own) || t.label}
             </button>
           ))}
         </nav>
@@ -210,14 +234,16 @@ export default function ProfilePage({ username }) {
             : !recs.length ? <p className="profile-empty">{isOwn ? 'Todavía no recomendaste nada. ¡Arrancá desde el inicio!' : 'Todavía no recomendó nada.'}</p>
             : (
               <div className="rec-grid">
-                {recs.map((r) => (
-                  <button key={r.id} className="rec-card" onClick={() => navigate(`/?de=${shown.username}&r=${r.id}`)}>
-                    <span className="rc-disc"><img src={r.art} alt="" loading="lazy" /></span>
-                    <span className="rc-title">{r.title}</span>
-                    <span className="rc-artist">{r.artist}</span>
-                    <span className="rc-note">“{r.note}”</span>
-                  </button>
-                ))}
+                {recs.map((r) => <RecCard key={`${r.kind}-${r.id}`} rec={r} onOpen={() => openRec(r)} />)}
+              </div>
+            )
+        )}
+        {tab === 'likes' && (
+          !people.likes ? <p className="profile-empty">Cargando…</p>
+            : !people.likes.length ? <p className="profile-empty">{isOwn ? 'Todavía no le diste like a nada. Tocá el corazón cuando algo te guste.' : 'Todavía no le dio like a nada.'}</p>
+            : (
+              <div className="rec-grid">
+                {people.likes.map((r) => <RecCard key={`${r.kind}-${r.id}`} rec={r} onOpen={() => openRec(r)} />)}
               </div>
             )
         )}

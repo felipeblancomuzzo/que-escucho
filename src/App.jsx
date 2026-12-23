@@ -6,6 +6,7 @@ import Controls from './components/Controls'
 import SongTitle from './components/SongTitle'
 import RecommendationInfo from './components/RecommendationInfo'
 import RecommendSheet from './components/RecommendSheet'
+import LikeButton from './components/LikeButton'
 import { COMMUNITIES, SEED } from './data/seed'
 import { searchSongs } from './services/itunes'
 import { hasBackend } from './lib/supabase'
@@ -338,7 +339,9 @@ export default function App() {
         volume={player.volume}
         onToggle={toggle}
         onVolume={player.setVolume}
-      />
+      >
+        <LikeButton rec={current} />
+      </Controls>
 
       <VinylCarousel
         stageRef={stageRef}
