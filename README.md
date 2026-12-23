@@ -31,12 +31,26 @@ Para activar usuarios, perfiles y recomendaciones compartidas:
    - `supabase/migrations/0003_discos.sql`: suma los discos (recomendaciones de discos enteros, con tema favorito).
    - `supabase/migrations/0004_likes.sql`: likes en los discos (los de canciones ya venían en la 0001).
    - `supabase/migrations/0005_ranking.sql`: las funciones del ranking (lo más recomendado por semana, mes o de siempre).
-3. En **Authentication → URL Configuration**:
+   - `supabase/migrations/0006_login_usuario.sql`: entrar con @usuario y contraseña.
+3. En **Authentication → Sign In / Providers → Email**: dejá prendido *Email*, **apagá *Confirm email*** y, si aparece, apagá *Secure password change*.
+   Las cuentas se crean con @usuario y contraseña; Supabase igual necesita un email por cuenta, así que la app arma uno interno
+   (`tucuenta+qe-xxxx@gmail.com`) que nadie ve y al que nunca se le manda nada.
+4. En **Authentication → URL Configuration**:
    - *Site URL*: la dirección de Vercel (por ejemplo `https://que-escucho.vercel.app`)
    - *Redirect URLs*: agregá también `http://localhost:5173/**` y `https://*.vercel.app/**` (para las vistas previas)
-4. En **Project Settings → API** copiá la *Project URL* y la *anon public key*:
+5. En **Project Settings → API** copiá la *Project URL* y la *anon public key*:
    - Para tu compu: copiá `.env.example` como `.env.local` y pegalas ahí. Reiniciá `npm run dev`.
    - Para Vercel: en el proyecto, **Settings → Environment Variables**, creá `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` y volvé a publicar.
+6. Creá también la variable `VITE_ACCOUNTS_EMAIL` (en `.env.local` y en Vercel) con un Gmail creado solo para esto,
+   por ejemplo `queescucho.cuentas@gmail.com`. Es la base de los emails internos de las cuentas.
+
+Si alguien se olvida la contraseña, no la puede recuperar sola (el email es interno). Se la podés cambiar vos en
+**SQL Editor**, poniendo su @usuario y la contraseña nueva:
+
+```sql
+update auth.users set encrypted_password = extensions.crypt('contraseña-nueva', extensions.gen_salt('bf'))
+where id = (select id from public.profiles where username = 'su.usuario');
+```
 
 Las dos claves son públicas: lo que protege los datos son las reglas RLS de la base.
 

@@ -1,123 +1,113 @@
 import { useEffect, useRef, useState } from 'react'
-
-const WAIT = 60 // segundos que pide Supabase entre un mail y otro a la misma persona
-
-/** Traduce los errores de Supabase a algo que se entienda */
-function explain(error, what) {
-  const msg = (error?.message || '').toLowerCase()
-  const code = error?.code || ''
-  const seconds = msg.match(/after (\d+) seconds?/)?.[1]
-  if (seconds) return `Esperá ${seconds} segundos antes de pedir otro ${what}.`
-  if (error?.status === 429 || code.includes('rate_limit') || msg.includes('rate limit')) {
-    return 'Se mandaron demasiados mails en la última hora. Esperá un rato y probá una sola vez.'
-  }
-  if (code === 'otp_expired' || msg.includes('expired') || msg.includes('invalid')) {
-    return 'Ese código no es válido o ya venció. Revisá el último mail o pedí uno nuevo.'
-  }
-  if (msg.includes('failed to fetch') || msg.includes('network')) return 'No hay conexión. Revisá internet y probá de nuevo.'
-  return `No se pudo mandar el ${what}. Probá de nuevo en un rato.`
-}
+import { MIN_PASSWORD, cleanUsername, explainAuthError, isValidUsername } from '../lib/accounts'
+import { supabase } from '../lib/supabase'
 
 /**
- * Panel para entrar sin contraseña: escribís tu email y te llega un mail con
- * un link (para tocar desde este dispositivo) y un código (para escribir acá, desde donde sea).
+ * Panel para entrar o crear una cuenta con @usuario y contraseña.
+ * Las cuentas de antes (creadas con email) entran poniendo su email en vez del usuario.
  */
-export default function AuthSheet({ open, reason, onClose, onSend, onVerify }) {
-  const [email, setEmail] = useState('')
-  const [code, setCode] = useState('')
-  const [step, setStep] = useState('email') // email | code
+export default function AuthSheet({ open, reason, onClose, onSignIn, onSignUp }) {
+  const [mode, setMode] = useState('in') // in: entrar | up: crear cuenta
+  const [login, setLogin] = useState('')
+  const [password, setPassword] = useState('')
+  const [show, setShow] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [cooldown, setCooldown] = useState(0)
-  const inputRef = useRef(null)
-  const codeRef = useRef(null)
+  const [free, setFree] = useState(null) // al crear cuenta: ¿el @usuario está libre? (null: no se sabe)
+  const firstRef = useRef(null)
 
   useEffect(() => {
-    if (open) {
-      setError('')
-      const t = setTimeout(() => (step === 'code' ? codeRef : inputRef).current?.focus(), 450)
-      return () => clearTimeout(t)
-    }
-  }, [open, step])
-
-  // cuenta regresiva para poder pedir otro mail
-  useEffect(() => {
-    if (!cooldown) return
-    const t = setTimeout(() => setCooldown((c) => c - 1), 1000)
+    if (!open) return
+    setError(''); setPassword(''); setShow(false)
+    const t = setTimeout(() => firstRef.current?.focus(), 450)
     return () => clearTimeout(t)
-  }, [cooldown])
+  }, [open, mode])
 
-  const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
-  const codeValid = /^\d{6,10}$/.test(code)
+  // mientras escribís el @usuario nuevo, vemos si está libre
+  const username = cleanUsername(login)
+  useEffect(() => {
+    setFree(null)
+    if (mode !== 'up' || !isValidUsername(username) || !supabase) return
+    let cancelled = false
+    const t = setTimeout(async () => {
+      const { data, error: err } = await supabase.from('profiles').select('id').eq('username', username).maybeSingle()
+      if (!cancelled && !err) setFree(!data)
+    }, 350)
+    return () => { cancelled = true; clearTimeout(t) }
+  }, [mode, username])
 
-  async function send(e) {
-    e?.preventDefault()
-    if (!valid || busy || cooldown) return
+  const canSubmit = mode === 'in'
+    ? login.trim().length >= 3 && password.length > 0
+    : isValidUsername(username) && free !== false && password.length >= MIN_PASSWORD
+
+  async function submit(e) {
+    e.preventDefault()
+    if (!canSubmit || busy) return
     setBusy(true); setError('')
-    const { error: err } = await onSend(email.trim())
+    const { error: err } = mode === 'in' ? await onSignIn(login, password) : await onSignUp(username, password)
     setBusy(false)
-    if (err) { console.warn(err); setError(explain(err, 'mail')); return }
-    setStep('code'); setCode(''); setCooldown(WAIT)
+    if (err) { console.warn(err); setError(explainAuthError(err)); return }
+    setLogin(''); setPassword('') // la sesión ya empezó: el panel se cierra solo
   }
 
-  async function verify(e) {
-    e.preventDefault()
-    if (!codeValid || busy) return
-    setBusy(true); setError('')
-    const { error: err } = await onVerify(email.trim(), code)
-    setBusy(false)
-    if (err) { console.warn(err); setError(explain(err, 'código')); return }
-    setStep('email'); setCode('') // la sesión ya empezó: el panel se cierra solo
+  function switchMode(m) {
+    setMode(m); setError('')
+    if (m === 'up') setLogin(cleanUsername(login))
   }
 
   return (
     <>
       <div className={`veil ${open ? 'open' : ''}`} onClick={onClose} />
       <aside className={`sheet ${open ? 'open' : ''}`} role="dialog" aria-modal="true" aria-labelledby="authTitle">
-        <h2 id="authTitle">Entrá a<br />Qué escucho</h2>
+        <h2 id="authTitle">{mode === 'in' ? <>Entrá a<br />Qué escucho</> : <>Creá tu<br />cuenta</>}</h2>
         <p className="sub">{reason || 'Para recomendar, likear y seguir a otras personas.'}</p>
 
-        {step === 'code' ? (
-          <form onSubmit={verify}>
-            <p className="v" style={{ marginTop: 22 }}>Te mandamos un mail a <b>{email.trim()}</b>.</p>
-            <p className="v small" style={{ marginTop: 6 }}>
-              Escribí el código que viene en el mail, o tocá el link desde este mismo dispositivo. Si no lo ves, fijate en spam.
-            </p>
-            <div className="field">
-              <label htmlFor="codeIn">Código</label>
+        <div className="kind-switch" role="tablist" aria-label="Entrar o crear cuenta">
+          <button type="button" role="tab" aria-selected={mode === 'in'} className={mode === 'in' ? 'on' : ''} onClick={() => switchMode('in')}>Entrar</button>
+          <button type="button" role="tab" aria-selected={mode === 'up'} className={mode === 'up' ? 'on' : ''} onClick={() => switchMode('up')}>Crear cuenta</button>
+        </div>
+
+        <form onSubmit={submit}>
+          <div className="field">
+            <label htmlFor="loginIn">{mode === 'in' ? 'Tu @usuario' : 'Elegí tu @usuario'}</label>
+            <input
+              id="loginIn" ref={firstRef} className="input" autoComplete="username" autoCapitalize="none" spellCheck="false"
+              placeholder="tu.usuario" value={mode === 'up' ? username : login}
+              onChange={(e) => setLogin(mode === 'up' ? cleanUsername(e.target.value) : e.target.value)}
+            />
+            {mode === 'up' && username.length > 0 && (
+              <p className="v small field-hint">
+                {!isValidUsername(username) ? 'De 3 a 20: letras, números, punto o guion bajo.'
+                  : free === false ? 'Ese @usuario ya existe.'
+                  : free ? `@${username} está libre.` : ' '}
+              </p>
+            )}
+            {mode === 'in' && <p className="v small field-hint">Si tu cuenta es de antes, poné tu email.</p>}
+          </div>
+
+          <div className="field">
+            <label htmlFor="passIn">Contraseña</label>
+            <div className="pass-row">
               <input
-                id="codeIn" ref={codeRef} className="input code-input" inputMode="numeric" autoComplete="one-time-code"
-                placeholder="123456" maxLength={10} value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+                id="passIn" className="input" type={show ? 'text' : 'password'}
+                autoComplete={mode === 'in' ? 'current-password' : 'new-password'}
+                placeholder={mode === 'up' ? `Mínimo ${MIN_PASSWORD} caracteres` : ''}
+                value={password} onChange={(e) => setPassword(e.target.value)}
               />
+              <button type="button" className="link show-pass" onClick={() => setShow((v) => !v)}>{show ? 'Ocultar' : 'Ver'}</button>
             </div>
-            {error && <p className="v small auth-error">{error}</p>}
-            <div className="actions">
-              <button type="button" className="pill" onClick={() => { setStep('email'); setError('') }}>Cambiar email</button>
-              <button type="submit" className="pill solid" disabled={!codeValid || busy}>{busy ? 'Entrando…' : 'Entrar'}</button>
-            </div>
-            <button type="button" className="link resend" onClick={send} disabled={Boolean(cooldown) || busy}>
-              {cooldown ? `Podés pedir otro mail en ${cooldown} s` : 'Mandarme otro mail'}
+            {mode === 'up' && <p className="v small field-hint">Anotala: si te la olvidás, no se puede recuperar sola.</p>}
+          </div>
+
+          {error && <p className="v small auth-error">{error}</p>}
+
+          <div className="actions">
+            <button type="button" className="pill" onClick={onClose}>Cancelar</button>
+            <button type="submit" className="pill solid" disabled={!canSubmit || busy}>
+              {busy ? (mode === 'in' ? 'Entrando…' : 'Creando…') : mode === 'in' ? 'Entrar' : 'Crear cuenta'}
             </button>
-          </form>
-        ) : (
-          <form onSubmit={send}>
-            <div className="field">
-              <label htmlFor="emailIn">Tu email</label>
-              <input
-                id="emailIn" ref={inputRef} className="input" type="email" autoComplete="email"
-                placeholder="nombre@email.com" value={email} onChange={(e) => setEmail(e.target.value)}
-              />
-            </div>
-            {error && <p className="v small auth-error">{error}</p>}
-            <div className="actions">
-              <button type="button" className="pill" onClick={onClose}>Cancelar</button>
-              <button type="submit" className="pill solid" disabled={!valid || busy || Boolean(cooldown)}>
-                {busy ? 'Enviando…' : cooldown ? `Esperá ${cooldown} s` : 'Mandarme el código'}
-              </button>
-            </div>
-          </form>
-        )}
+          </div>
+        </form>
       </aside>
     </>
   )
