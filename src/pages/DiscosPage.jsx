@@ -4,10 +4,11 @@ import Header from '../components/Header'
 import MarkedNote from '../components/MarkedNote'
 import RecommendSheet from '../components/RecommendSheet'
 import LikeButton from '../components/LikeButton'
+import OwnerActions from '../components/OwnerActions'
 import { COMMUNITIES, SEED_ALBUMS } from '../data/seed'
 import { fetchAlbumTracks, searchAlbums } from '../services/itunes'
 import { fetchAlbumRecommendations, fetchGroups } from '../services/db'
-import { ALBUMS_KEY, SONGS_KEY, loadDemo, publishAny, saveDemo } from '../services/publish'
+import { ALBUMS_KEY, SONGS_KEY, isMine, loadDemo, publishAny, removeAny, saveDemo } from '../services/publish'
 import { hasBackend } from '../lib/supabase'
 import { useAccount } from '../context/AccountContext'
 import { usePreviewPlayer } from '../hooks/usePreviewPlayer'
@@ -265,6 +266,27 @@ export default function DiscosPage() {
     setSheetOpen(true)
   }
 
+  const [editing, setEditing] = useState(null)
+  function startEdit(rec) {
+    setEditing(rec)
+    setSheetOpen(true)
+  }
+
+  async function removeRec(rec) {
+    try {
+      await removeAny(rec)
+    } catch (e) {
+      console.warn(e)
+      showToast('No se pudo borrar. Probá de nuevo.')
+      return false
+    }
+    player.pause()
+    setAlbums((prev) => prev.filter((a) => a.id !== rec.id))
+    setIndex((i) => Math.max(0, Math.min(i, list.length - 2)))
+    showToast('Disco borrado')
+    return true
+  }
+
   async function publish(rec) {
     let published
     try {
@@ -275,6 +297,18 @@ export default function DiscosPage() {
       return false
     }
     setSheetOpen(false)
+    // edición: se reemplaza en el lugar
+    if (rec.editOf) {
+      if (!hasBackend) {
+        const all = loadDemo(ALBUMS_KEY).map((a) => (a.id === rec.editOf ? { ...a, ...published } : a))
+        try { localStorage.setItem(ALBUMS_KEY, JSON.stringify(all)) } catch { /* sin storage */ }
+      }
+      setAlbums((prev) => prev.map((a) => (a.id === rec.editOf ? { ...a, ...published, mine: a.mine } : a)))
+      setEditing(null)
+      account.memberships.refresh()
+      showToast('Cambios guardados')
+      return true
+    }
     // una canción suelta: va al inicio, donde aparece primero
     if (rec.kind !== 'album') {
       if (!hasBackend) saveDemo(SONGS_KEY, published)
@@ -340,7 +374,8 @@ export default function DiscosPage() {
             <div className="album-why">
               <div className="k">Por qué lo recomienda {userLink}</div>
               <div className="v"><MarkedNote note={current.note} /></div>
-              <div className="v small">{[current.moment, current.community].filter(Boolean).join(' · ')}</div>
+              <div className="v small">{[current.moment, current.community !== 'General' && current.community].filter(Boolean).join(' · ')}</div>
+              {isMine(current, auth.userId) && <OwnerActions rec={current} onEdit={startEdit} onDelete={removeRec} />}
             </div>
 
             <div className="album-controls">
@@ -388,8 +423,8 @@ export default function DiscosPage() {
       </main>
 
       <RecommendSheet
-        open={sheetOpen} initialKind="album" communities={communities}
-        onClose={() => setSheetOpen(false)} onPublish={publish}
+        open={sheetOpen} initialKind="album" communities={communities} editing={editing}
+        onClose={() => { setSheetOpen(false); setEditing(null) }} onPublish={publish}
       />
     </div>
   )

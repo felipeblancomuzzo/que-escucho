@@ -14,7 +14,7 @@ import {
   fetchFollowingIds, fetchGroups, fetchHeardIds, fetchProfileByUsername, fetchRecommendations, fetchRecommendationsByUser, logPlay,
 } from './services/db'
 import { HEARD_MS, rankFeed } from './lib/feed'
-import { ALBUMS_KEY, publishAny, saveDemo } from './services/publish'
+import { ALBUMS_KEY, isMine, publishAny, removeAny, saveDemo } from './services/publish'
 import { useAccount } from './context/AccountContext'
 import { usePreviewPlayer } from './hooks/usePreviewPlayer'
 import { useAlbumColor } from './hooks/useAlbumColor'
@@ -378,6 +378,28 @@ export default function App() {
     setSheetOpen(true)
   }
 
+  // editar: abre el panel con lo que ya tenía
+  const [editing, setEditing] = useState(null)
+  function startEdit(rec) {
+    setEditing(rec)
+    setSheetOpen(true)
+  }
+
+  async function removeRec(rec) {
+    try {
+      await removeAny(rec)
+    } catch (e) {
+      console.warn(e)
+      showToast('No se pudo borrar. Probá de nuevo.')
+      return false
+    }
+    setRecs((prev) => prev.filter((r) => r.id !== rec.id))
+    setUserRecs((prev) => prev && prev.filter((r) => r.id !== rec.id))
+    setIndex((i) => Math.max(0, Math.min(i, list.length - 2)))
+    showToast('Recomendación borrada')
+    return true
+  }
+
   async function publish(rec) {
     let published
     try {
@@ -386,6 +408,17 @@ export default function App() {
       console.warn(e)
       showToast('No se pudo publicar. Probá de nuevo.')
       return false
+    }
+    // edición: se reemplaza en el lugar, sin mover el feed
+    if (rec.editOf) {
+      const replace = (list) => list && list.map((r) => (r.id === rec.editOf ? { ...r, ...published, mine: r.mine } : r))
+      setRecs(replace)
+      setUserRecs(replace)
+      setSheetOpen(false)
+      setEditing(null)
+      memberships.refresh()
+      showToast('Cambios guardados')
+      return true
     }
     // un disco: va a la sección Discos, donde aparece primero
     if (rec.kind === 'album') {
@@ -452,9 +485,15 @@ export default function App() {
       />
 
       <SongTitle text={current?.title ?? ''} art={current?.art} />
-      <RecommendationInfo rec={current} message={message} />
+      <RecommendationInfo
+        rec={current} message={message}
+        mine={isMine(current, auth.userId)} onEdit={startEdit} onDelete={removeRec}
+      />
 
-      <RecommendSheet open={sheetOpen} communities={communities} onClose={() => setSheetOpen(false)} onPublish={publish} />
+      <RecommendSheet
+        open={sheetOpen} communities={communities} editing={editing}
+        onClose={() => { setSheetOpen(false); setEditing(null) }} onPublish={publish}
+      />
     </div>
   )
 }
