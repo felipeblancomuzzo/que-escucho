@@ -272,7 +272,7 @@ export default function DiscosPage() {
     } catch (e) {
       console.warn(e)
       showToast('No se pudo publicar. Probá de nuevo.')
-      return
+      return false
     }
     setSheetOpen(false)
     // una canción suelta: va al inicio, donde aparece primero
@@ -280,7 +280,7 @@ export default function DiscosPage() {
       if (!hasBackend) saveDemo(SONGS_KEY, published)
       showToast('Recomendación publicada')
       navigate('/')
-      return
+      return true
     }
     if (!hasBackend) saveDemo(ALBUMS_KEY, published)
     account.memberships.refresh() // al publicar en un grupo, quedás como miembro
@@ -288,6 +288,7 @@ export default function DiscosPage() {
     setFilter(ALL)
     setIndex(0)
     showToast('Disco recomendado')
+    return true
   }
 
   const playingNow = player.isPlaying
