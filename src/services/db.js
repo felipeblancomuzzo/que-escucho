@@ -470,3 +470,31 @@ export async function fetchRanking(kind, since = null, max = 30) {
     latestUser: r.latest_user,
   }))
 }
+
+// ---------- Editar y borrar recomendaciones ----------
+
+/** Cambia la nota, el momento, el grupo (y en los discos, el favorito). Devuelve la tarjeta actualizada. */
+export async function updateRecommendation({ kind, id, userId, note, moment, groupId, favorite }) {
+  if (groupId) {
+    const { error: joinError } = await supabase
+      .from('group_members')
+      .upsert({ group_id: groupId, user_id: userId }, { onConflict: 'group_id,user_id', ignoreDuplicates: true })
+    if (joinError) throw joinError
+  }
+  const album = kind === 'album'
+  const fields = { note, moment: moment || null, group_id: groupId || null }
+  if (album) {
+    fields.favorite_track_id = favorite?.trackId ?? null
+    fields.favorite_track_title = favorite?.title ?? null
+  }
+  const { error } = await supabase.from(album ? 'album_recommendations' : 'recommendations').update(fields).eq('id', id)
+  if (error) throw error
+  const { data: card, error: cardError } = await supabase.from(album ? 'album_cards' : 'recommendation_cards').select('*').eq('id', id).single()
+  if (cardError) throw cardError
+  return album ? toAlbumRec(card) : toRec(card)
+}
+
+export async function deleteRecommendation(kind, id) {
+  const { error } = await supabase.from(kind === 'album' ? 'album_recommendations' : 'recommendations').delete().eq('id', id)
+  if (error) throw error
+}

@@ -2,9 +2,10 @@ import { useDelayedSwap } from '../hooks/useDelayedSwap'
 import { Link } from 'react-router-dom'
 import MarkedNote from './MarkedNote'
 import { hasBackend } from '../lib/supabase'
+import OwnerActions from './OwnerActions'
 
 /** Fila de abajo: por qué la recomienda, comunidad y artista */
-export default function RecommendationInfo({ rec, message }) {
+export default function RecommendationInfo({ rec, message, mine = false, onEdit, onDelete }) {
   const [shown, isOut] = useDelayedSwap(rec)
   const cls = (col, delay) => ({ className: `${col} fade ${isOut ? 'out' : ''}`, style: { transitionDelay: isOut ? '0ms' : `${delay}ms` } })
 
@@ -30,13 +31,14 @@ export default function RecommendationInfo({ rec, message }) {
               : shown.user}</div>
             {/* key: al cambiar de canción el trazo se vuelve a dibujar */}
             <div className="v" key={shown.id}><MarkedNote note={shown.note} /></div>
+            {mine && shown.id === rec?.id && <OwnerActions rec={shown} onEdit={onEdit} onDelete={onDelete} />}
           </div>
         </div>
       </div>
       <div {...cls('col-meta', 190)}>
         <div>
-          <div className="k">Comunidad</div>
-          <div className="v">{shown.community}</div>
+          <div className="k">Grupo</div>
+          <div className="v">{shown.community && shown.community !== 'General' ? shown.community : 'Sin grupo'}</div>
           <div className="v small">{[shown.album, shown.genre].filter(Boolean).join(' · ')}</div>
         </div>
       </div>

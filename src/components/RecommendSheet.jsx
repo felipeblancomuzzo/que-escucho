@@ -8,7 +8,7 @@ const PauseIcon = () => <svg viewBox="0 0 12 12"><path d="M2 1h3v10H2zM7 1h3v10H
  * Panel lateral para recomendar una canción o un disco entero:
  * buscar, escribir el porqué, momento y comunidad (y en los discos, el tema favorito).
  */
-export default function RecommendSheet({ open, communities, onClose, onPublish, initialKind = 'song' }) {
+export default function RecommendSheet({ open, communities, onClose, onPublish, initialKind = 'song', editing = null }) {
   const [kind, setKind] = useState(initialKind) // song | album
   const [tracks, setTracks] = useState(null)   // temas del disco elegido (para marcar el favorito)
   const [favoriteId, setFavoriteId] = useState('')
@@ -18,7 +18,7 @@ export default function RecommendSheet({ open, communities, onClose, onPublish, 
   const [picked, setPicked] = useState(null)
   const [note, setNote] = useState('')
   const [moment, setMoment] = useState('')
-  const [community, setCommunity] = useState(communities[0])
+  const [community, setCommunity] = useState('') // '' = sin grupo (no es obligatorio)
   const [peekingId, setPeekingId] = useState(null)
   const [highlight, setHighlight] = useState(-1)
   const searchSeq = useRef(0)
@@ -32,6 +32,28 @@ export default function RecommendSheet({ open, communities, onClose, onPublish, 
 
   // al abrir: foco en el buscador; al cerrar: limpiar todo
   useEffect(() => {
+    if (open && editing) {
+      // editar: la canción o el disco quedan fijos; se cambia la nota, el momento, el grupo y el favorito
+      setKind(editing.kind === 'album' ? 'album' : 'song')
+      setPicked(editing)
+      setNote(editing.note || '')
+      setMoment(editing.moment && editing.moment !== 'Cualquier momento' ? editing.moment : '')
+      setCommunity(communities.includes(editing.community) ? editing.community : '')
+      if (editing.kind === 'album') {
+        setFavoriteId(editing.favoriteTrackId || '')
+        setTracks(null)
+        fetchAlbumTracks(editing.collectionId).then((t) => {
+          setTracks(t)
+          // los ejemplos marcan el favorito por nombre: lo buscamos en la lista
+          if (!editing.favoriteTrackId && editing.favoriteTrackTitle) {
+            const f = t.find((x) => x.title.toLowerCase() === editing.favoriteTrackTitle.toLowerCase())
+            if (f) setFavoriteId(f.trackId)
+          }
+        }).catch(() => setTracks([]))
+      }
+      const t = setTimeout(() => noteRef.current?.focus(), 450)
+      return () => clearTimeout(t)
+    }
     if (open) {
       const t = setTimeout(() => inputRef.current?.focus(), 450)
       return () => clearTimeout(t)
@@ -39,9 +61,9 @@ export default function RecommendSheet({ open, communities, onClose, onPublish, 
     peekAudio.current.pause()
     setPeekingId(null)
     setQuery(''); setResults([]); setStatus('idle'); setPicked(null)
-    setNote(''); setMoment(''); setCommunity(communities[0]); setHighlight(-1)
+    setNote(''); setMoment(''); setCommunity(''); setHighlight(-1)
     setKind(initialKind); setTracks(null); setFavoriteId('')
-  }, [open, communities, initialKind])
+  }, [open, communities, initialKind, editing])
 
   // cambiar entre canción y disco: se vuelve a buscar lo mismo, pero del otro tipo
   function switchKind(k) {
@@ -111,7 +133,7 @@ export default function RecommendSheet({ open, communities, onClose, onPublish, 
     peekAudio.current.pause()
     setPeekingId(null)
     setQuery(''); setResults([]); setStatus('idle'); setPicked(null)
-    setNote(''); setMoment(''); setCommunity(communities[0]); setHighlight(-1)
+    setNote(''); setMoment(''); setCommunity(''); setHighlight(-1)
     setTracks(null); setFavoriteId('')
   }
 
@@ -125,10 +147,11 @@ export default function RecommendSheet({ open, communities, onClose, onPublish, 
       kind,
       favoriteTrackId: favorite?.trackId ?? null,
       favoriteTrackTitle: favorite?.title ?? null,
-      id: `${picked.trackId || picked.collectionId}-${Date.now()}`,
+      id: editing ? editing.id : `${picked.trackId || picked.collectionId}-${Date.now()}`,
+      editOf: editing?.id ?? null, // si viene, es una edición
       note: note.trim(),
       moment: moment.trim() || 'Cualquier momento',
-      community,
+      community: community || 'General',
       user: '@vos',
       mine: true,
     })
@@ -141,13 +164,15 @@ export default function RecommendSheet({ open, communities, onClose, onPublish, 
     <>
       <div className={`veil ${open ? 'open' : ''}`} onClick={onClose} />
       <aside className={`sheet ${open ? 'open' : ''}`} role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
-        <h2 id="sheetTitle">Recomendá<br />{kind === 'album' ? 'un disco' : 'una canción'}</h2>
-        <p className="sub">Contá por qué, o para qué momento es.</p>
+        <h2 id="sheetTitle">{editing ? <>Editá tu<br />recomendación</> : <>Recomendá<br />{kind === 'album' ? 'un disco' : 'una canción'}</>}</h2>
+        <p className="sub">{editing ? 'Cambiá la nota, el momento o el grupo.' : 'Contá por qué, o para qué momento es.'}</p>
 
-        <div className="kind-switch" role="tablist" aria-label="Qué querés recomendar">
-          <button role="tab" aria-selected={kind === 'song'} className={kind === 'song' ? 'on' : ''} onClick={() => switchKind('song')}>Canción</button>
-          <button role="tab" aria-selected={kind === 'album'} className={kind === 'album' ? 'on' : ''} onClick={() => switchKind('album')}>Disco</button>
-        </div>
+        {!editing && (
+          <div className="kind-switch" role="tablist" aria-label="Qué querés recomendar">
+            <button role="tab" aria-selected={kind === 'song'} className={kind === 'song' ? 'on' : ''} onClick={() => switchKind('song')}>Canción</button>
+            <button role="tab" aria-selected={kind === 'album'} className={kind === 'album' ? 'on' : ''} onClick={() => switchKind('album')}>Disco</button>
+          </div>
+        )}
 
         {!picked ? (
           <div className="field">
@@ -185,7 +210,7 @@ export default function RecommendSheet({ open, communities, onClose, onPublish, 
               <div className="picked">
                 <img src={picked.thumb} alt="" />
                 <div style={{ minWidth: 0 }}><div className="t">{picked.title}</div><div className="a">{picked.artist}</div></div>
-                <button className="link" onClick={() => { setPicked(null); setTracks(null); setFavoriteId('') }}>Cambiar</button>
+                {!editing && <button className="link" onClick={() => { setPicked(null); setTracks(null); setFavoriteId('') }}>Cambiar</button>}
               </div>
             </div>
             {kind === 'album' && (
@@ -217,8 +242,9 @@ export default function RecommendSheet({ open, communities, onClose, onPublish, 
               value={moment} onChange={(e) => setMoment(e.target.value)} />
           </div>
           <div className="field">
-            <label htmlFor="communityIn">Comunidad</label>
+            <label htmlFor="communityIn">Grupo <span className="opt-label">(opcional)</span></label>
             <select id="communityIn" className="input" value={community} onChange={(e) => setCommunity(e.target.value)}>
+              <option value="">Sin grupo</option>
               {communities.map((c) => <option key={c}>{c}</option>)}
             </select>
           </div>
@@ -226,7 +252,7 @@ export default function RecommendSheet({ open, communities, onClose, onPublish, 
 
         <div className="actions">
           <button className="pill" onClick={onClose}>Cancelar</button>
-          <button className="pill solid" disabled={!canPublish || publishing} onClick={publish}>{publishing ? 'Publicando…' : 'Publicar'}</button>
+          <button className="pill solid" disabled={!canPublish || publishing} onClick={publish}>{publishing ? (editing ? 'Guardando…' : 'Publicando…') : editing ? 'Guardar cambios' : 'Publicar'}</button>
         </div>
       </aside>
     </>

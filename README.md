@@ -32,6 +32,7 @@ Para activar usuarios, perfiles y recomendaciones compartidas:
    - `supabase/migrations/0004_likes.sql`: likes en los discos (los de canciones ya venían en la 0001).
    - `supabase/migrations/0005_ranking.sql`: las funciones del ranking (lo más recomendado por semana, mes o de siempre).
    - `supabase/migrations/0006_login_usuario.sql`: entrar con @usuario y contraseña.
+   - `supabase/migrations/0007_editar.sql`: al editar una recomendación, solo se puede pasar a un grupo del que seas miembro.
 3. En **Authentication → Sign In / Providers → Email**: dejá prendido *Email*, **apagá *Confirm email*** y, si aparece, apagá *Secure password change*.
    Las cuentas se crean con @usuario y contraseña; Supabase igual necesita un email por cuenta, así que la app arma uno interno
    (`tucuenta+qe-xxxx@gmail.com`) que nadie ve y al que nunca se le manda nada.
