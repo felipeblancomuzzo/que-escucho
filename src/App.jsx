@@ -385,7 +385,7 @@ export default function App() {
     } catch (e) {
       console.warn(e)
       showToast('No se pudo publicar. Probá de nuevo.')
-      return
+      return false
     }
     // un disco: va a la sección Discos, donde aparece primero
     if (rec.kind === 'album') {
@@ -393,7 +393,7 @@ export default function App() {
       setSheetOpen(false)
       showToast('Disco recomendado')
       navigate('/discos')
-      return
+      return true
     }
     memberships.refresh() // al publicar en un grupo, quedás como miembro
     // la primera recomendación real reemplaza a los ejemplos; la nueva va primera en el feed
@@ -405,6 +405,7 @@ export default function App() {
     setSheetOpen(false)
     unlock()
     showToast('Recomendación publicada')
+    return true
   }
 
   const message = status === 'error'
