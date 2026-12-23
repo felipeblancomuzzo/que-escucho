@@ -447,3 +447,26 @@ export async function fetchGroupRecommendations(groupId, limit = 60) {
   return [...songs.data.map(toRec), ...albums.data.map(toAlbumRec)]
     .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)).slice(0, limit)
 }
+
+// ---------- Ranking (etapa 7) ----------
+
+/** Lo más recomendado (por cuántas personas distintas), desde una fecha o de siempre */
+export async function fetchRanking(kind, since = null, max = 30) {
+  const fn = kind === 'album' ? 'ranking_albums' : 'ranking_songs'
+  const { data, error } = await supabase.rpc(fn, { since, max_rows: max })
+  if (error) throw error
+  return data.map((r) => ({
+    key: r.track_id || r.collection_id,
+    kind,
+    title: r.title,
+    artist: r.artist,
+    sub: kind === 'album' ? r.year : r.album,
+    art: r.art_url,
+    preview: r.preview_url || null,
+    recommenders: Number(r.recommenders),
+    likes: Number(r.likes),
+    latestRec: r.latest_rec,
+    latestNote: r.latest_note,
+    latestUser: r.latest_user,
+  }))
+}

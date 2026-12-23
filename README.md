@@ -30,6 +30,7 @@ Para activar usuarios, perfiles y recomendaciones compartidas:
    - `supabase/migrations/0002_grants.sql`: da los permisos para que la app pueda usar las tablas (los proyectos nuevos de Supabase ya no los dan solos).
    - `supabase/migrations/0003_discos.sql`: suma los discos (recomendaciones de discos enteros, con tema favorito).
    - `supabase/migrations/0004_likes.sql`: likes en los discos (los de canciones ya venían en la 0001).
+   - `supabase/migrations/0005_ranking.sql`: las funciones del ranking (lo más recomendado por semana, mes o de siempre).
 3. En **Authentication → URL Configuration**:
    - *Site URL*: la dirección de Vercel (por ejemplo `https://que-escucho.vercel.app`)
    - *Redirect URLs*: agregá también `http://localhost:5173/**` y `https://*.vercel.app/**` (para las vistas previas)
