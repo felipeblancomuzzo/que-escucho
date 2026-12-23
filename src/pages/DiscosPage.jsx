@@ -101,12 +101,6 @@ function AlbumTitle({ text }) {
 
 const PlayIcon = () => <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1l9 5-9 5z" fill="currentColor" /></svg>
 const PauseIcon = () => <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1h3v10H2zM7 1h3v10H7z" fill="currentColor" /></svg>
-const Arrow = ({ dir }) => (
-  <svg viewBox="0 0 24 24" aria-hidden="true">
-    <path d={dir === 'prev' ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
-)
-
 /**
  * Discos (/discos): recomendaciones de discos enteros.
  * A la izquierda, el disco a medio salir de la pantalla, girando mientras suena;
@@ -223,6 +217,13 @@ export default function DiscosPage() {
     setSearchParams({}, { replace: true })
   }, [wantedId, albums, status, setSearchParams])
 
+  // pasar a un disco de la lista (y volver arriba, para verlo)
+  const pageRef = useRef(null)
+  function goTo(i) {
+    setIndex(i)
+    pageRef.current?.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
   const nextAlbum = useCallback(() => setIndex((i) => (list.length ? (i + 1) % list.length : 0)), [list.length])
   const prevAlbum = useCallback(() => setIndex((i) => (list.length ? (i - 1 + list.length) % list.length : 0)), [list.length])
 
@@ -296,7 +297,7 @@ export default function DiscosPage() {
     : current.user)
 
   return (
-    <div className="app discos-page">
+    <div className="app discos-page" ref={pageRef}>
       <Header
         filters={[ALL, ...communities]}
         filter={filter}
@@ -349,12 +350,26 @@ export default function DiscosPage() {
                 </button>
                 <LikeButton rec={current} />
               </div>
-              <div className="album-nav">
-                <button className="round" onClick={prevAlbum} aria-label="Disco anterior"><Arrow dir="prev" /></button>
-                <span className="count">{String(index + 1).padStart(2, '0')} / {String(list.length).padStart(2, '0')}</span>
-                <button className="round" onClick={nextAlbum} aria-label="Disco siguiente"><Arrow dir="next" /></button>
-              </div>
             </div>
+
+            {/* los demás discos recomendados: tocás uno y pasa a ese (antes eran flechas con "01 / 02", que no se entendían) */}
+            {list.length > 1 && (
+              <div className="album-shelf">
+                <div className="k">Más discos recomendados <span className="shelf-n">{list.length}</span></div>
+                <div className="shelf-row">
+                  {list.map((a, i) => (
+                    <button
+                      key={a.id} className={`shelf-item ${i === index ? 'on' : ''}`} onClick={() => goTo(i)}
+                      aria-label={`${a.title}, de ${a.artist}`} aria-current={i === index}
+                    >
+                      <span className="shelf-disc"><img src={a.thumb || a.art} alt="" loading="lazy" /></span>
+                      <span className="shelf-title">{a.title}</span>
+                      <span className="shelf-artist">{a.artist}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <ol className="tracklist">
               {!tracks && <li className="tl-status">Cargando temas…</li>}
