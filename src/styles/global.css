@@ -472,3 +472,9 @@ a.logo { color: inherit; text-decoration: none; }
 }
 @media (prefers-reduced-motion: reduce) { .pd-spin { animation: none; } }
 @media (max-width: 760px) { .profile-disc { position: absolute; } } /* en el celular el disco sube con la página */
+
+/* ---------- Entrar con código ---------- */
+.code-input { font-size: 26px; letter-spacing: 0.35em; font-variant-numeric: tabular-nums; }
+.auth-error { margin-top: 12px; color: var(--ink); }
+.link.resend { display: block; margin: 18px auto 0; }
+.link.resend:disabled { opacity: 0.55; cursor: default; }

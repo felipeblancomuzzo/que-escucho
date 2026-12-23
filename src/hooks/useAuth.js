@@ -41,6 +41,11 @@ export function useAuth() {
     })
   }, [])
 
+  // entrar con el código de números que viene en el mismo mail (sirve aunque abras el mail en otro dispositivo)
+  const verifyCode = useCallback((email, token) => {
+    return supabase.auth.verifyOtp({ email, token, type: 'email' })
+  }, [])
+
   const signOut = useCallback(() => supabase.auth.signOut(), [])
 
   const saveProfile = useCallback(async (fields) => {
@@ -49,5 +54,5 @@ export function useAuth() {
     return p
   }, [userId])
 
-  return { ready, userId, email: session?.user?.email ?? null, profile, signInWithEmail, signOut, saveProfile }
+  return { ready, userId, email: session?.user?.email ?? null, profile, signInWithEmail, verifyCode, signOut, saveProfile }
 }

@@ -71,6 +71,9 @@ export function AccountProvider({ children }) {
     return () => window.removeEventListener('keydown', onEsc)
   }, [sheetsOpen, onboarding])
 
+  // apenas entrás (con el código o con el link), el panel de entrar se cierra solo
+  useEffect(() => { if (auth.userId) setAuthOpen(false) }, [auth.userId])
+
   const value = { auth, onboarding, sheetsOpen, openAuth, openAccount, openProfileEditor, requireAccount, signOut, showToast }
 
   return (
@@ -78,7 +81,7 @@ export function AccountProvider({ children }) {
       {children}
       {hasBackend && (
         <>
-          <AuthSheet open={authOpen} reason={authReason} onClose={() => setAuthOpen(false)} onSend={auth.signInWithEmail} />
+          <AuthSheet open={authOpen} reason={authReason} onClose={() => setAuthOpen(false)} onSend={auth.signInWithEmail} onVerify={auth.verifyCode} />
           <ProfileSheet
             open={profileOpen}
             profile={auth.profile}
