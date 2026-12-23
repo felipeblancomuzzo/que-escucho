@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase, hasBackend } from '../lib/supabase'
 import { fetchProfile, updateProfile } from '../services/db'
+import { ACCOUNTS_EMAIL, cleanUsername, newAccountEmail } from '../lib/accounts'
 
 /**
- * Sesión del usuario (login con link al email) y su perfil.
+ * Sesión del usuario (usuario y contraseña) y su perfil.
  * Sin backend configurado devuelve todo vacío y la app sigue en modo demo.
  */
 export function useAuth() {
@@ -17,7 +18,7 @@ export function useAuth() {
       setSession(data.session)
       setReady(true)
     })
-    // se entera cuando entrás (al volver del link del email) o salís
+    // se entera cuando entrás o salís
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, s) => setSession(s))
     return () => subscription.unsubscribe()
   }, [])
@@ -33,18 +34,31 @@ export function useAuth() {
     return () => { cancelled = true }
   }, [userId])
 
-  // manda el link mágico: al tocarlo en el mail, vuelve a la app con la sesión iniciada
-  const signInWithEmail = useCallback((email) => {
-    return supabase.auth.signInWithOtp({
-      email,
-      options: { emailRedirectTo: `${window.location.origin}${import.meta.env.BASE_URL}` },
-    })
+  // entrar: con tu @usuario (o con tu email, si tu cuenta es de antes) y tu contraseña
+  const signIn = useCallback(async (login, password) => {
+    let email = login.trim()
+    if (!email.includes('@')) {
+      const { data, error } = await supabase.rpc('login_email', { p_username: cleanUsername(email) })
+      if (error) return { error }
+      if (!data) return { error: { code: 'invalid_credentials' } } // ese usuario no existe (no decimos cuál de los dos falló)
+      email = data
+    }
+    return supabase.auth.signInWithPassword({ email, password })
   }, [])
 
-  // entrar con el código de números que viene en el mismo mail (sirve aunque abras el mail en otro dispositivo)
-  const verifyCode = useCallback((email, token) => {
-    return supabase.auth.verifyOtp({ email, token, type: 'email' })
+  // crear cuenta: el @usuario queda guardado directo (lo hace la base al crear el perfil)
+  const signUp = useCallback(async (username, password) => {
+    if (!ACCOUNTS_EMAIL) return { error: { code: 'no_accounts_email' } }
+    const { data: taken, error: checkError } = await supabase.from('profiles').select('id').eq('username', username).maybeSingle()
+    if (checkError) return { error: checkError }
+    if (taken) return { error: { code: 'username_taken' } }
+    const { data, error } = await supabase.auth.signUp({ email: newAccountEmail(), password, options: { data: { username } } })
+    if (error) return { error }
+    if (!data.session) return { error: { code: 'confirm_email_on' } } // Supabase está esperando que se confirme el mail
+    return { data }
   }, [])
+
+  const changePassword = useCallback((password) => supabase.auth.updateUser({ password }), [])
 
   const signOut = useCallback(() => supabase.auth.signOut(), [])
 
@@ -54,5 +68,5 @@ export function useAuth() {
     return p
   }, [userId])
 
-  return { ready, userId, email: session?.user?.email ?? null, profile, signInWithEmail, verifyCode, signOut, saveProfile }
+  return { ready, userId, email: session?.user?.email ?? null, profile, signIn, signUp, changePassword, signOut, saveProfile }
 }

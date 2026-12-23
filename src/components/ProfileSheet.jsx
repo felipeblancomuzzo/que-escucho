@@ -1,24 +1,28 @@
 import { useEffect, useState } from 'react'
 import Avatar from './Avatar'
 import { AVATARS } from '../data/avatars'
+import { MIN_PASSWORD, cleanUsername, explainAuthError } from '../lib/accounts'
 
-// solo minúsculas, números, punto y guion bajo (igual que la regla de la base)
-const cleanUsername = (v) => v.toLowerCase().replace(/^@/, '').replace(/[^a-z0-9._]/g, '').slice(0, 20)
+const PROVISIONAL = /^user[0-9a-f]{12}$/ // el @usuario que pone la base si todavía no elegiste uno
 
 /**
  * Perfil: elegir @usuario, nombre y avatar.
  * La primera vez (onboarding) aparece solo después de entrar.
  */
-export default function ProfileSheet({ open, profile, onboarding, onClose, onSave, onSignOut }) {
+export default function ProfileSheet({ open, profile, onboarding, onClose, onSave, onSignOut, onChangePassword }) {
   const [username, setUsername] = useState('')
   const [displayName, setDisplayName] = useState('')
   const [avatar, setAvatar] = useState(AVATARS[0].id)
   const [status, setStatus] = useState('idle') // idle | saving | taken | error
+  const [password, setPassword] = useState('')
+  const [showPass, setShowPass] = useState(false)
+  const [passStatus, setPassStatus] = useState({ state: 'idle', msg: '' }) // idle | saving | done | error
 
   useEffect(() => {
     if (!open || !profile) return
     // el usuario provisorio ("user3f9a…") no se muestra: que elija uno
-    setUsername(profile.onboarded ? profile.username : '')
+    setUsername(profile.onboarded || !PROVISIONAL.test(profile.username) ? profile.username : '')
+    setPassword(''); setPassStatus({ state: 'idle', msg: '' })
     setDisplayName(profile.display_name || '')
     setAvatar(profile.avatar || AVATARS[0].id)
     setStatus('idle')
@@ -37,6 +41,15 @@ export default function ProfileSheet({ open, profile, onboarding, onClose, onSav
     } catch (err) {
       setStatus(err?.code === '23505' ? 'taken' : 'error') // 23505 = ese @usuario ya existe
     }
+  }
+
+  async function savePassword() {
+    if (password.length < MIN_PASSWORD) return
+    setPassStatus({ state: 'saving', msg: '' })
+    const { error } = await onChangePassword(password)
+    if (error) { console.warn(error); setPassStatus({ state: 'error', msg: explainAuthError(error) }); return }
+    setPassword('')
+    setPassStatus({ state: 'done', msg: 'Listo: ya podés entrar con tu contraseña.' })
   }
 
   return (
@@ -89,6 +102,27 @@ export default function ProfileSheet({ open, profile, onboarding, onClose, onSav
               {status === 'saving' ? 'Guardando…' : 'Guardar'}
             </button>
           </div>
+
+          {!onboarding && (
+            <div className="field password-field">
+              <label htmlFor="newPassIn">Contraseña nueva</label>
+              <div className="pass-row">
+                <input
+                  id="newPassIn" className="input" type={showPass ? 'text' : 'password'} autoComplete="new-password"
+                  placeholder={`Mínimo ${MIN_PASSWORD} caracteres`} value={password}
+                  onChange={(e) => { setPassword(e.target.value); setPassStatus({ state: 'idle', msg: '' }) }}
+                />
+                <button type="button" className="link show-pass" onClick={() => setShowPass((v) => !v)}>{showPass ? 'Ocultar' : 'Ver'}</button>
+              </div>
+              {passStatus.msg && <p className="v small" style={{ marginTop: 8 }}>{passStatus.msg}</p>}
+              <button
+                type="button" className="pill" style={{ marginTop: 12 }} onClick={savePassword}
+                disabled={password.length < MIN_PASSWORD || passStatus.state === 'saving'}
+              >
+                {passStatus.state === 'saving' ? 'Guardando…' : 'Cambiar contraseña'}
+              </button>
+            </div>
+          )}
 
           {!onboarding && (
             <button type="button" className="link signout" onClick={onSignOut}>Cerrar sesión</button>

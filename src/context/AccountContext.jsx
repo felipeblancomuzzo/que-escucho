@@ -85,13 +85,14 @@ export function AccountProvider({ children }) {
       {children}
       {hasBackend && (
         <>
-          <AuthSheet open={authOpen} reason={authReason} onClose={() => setAuthOpen(false)} onSend={auth.signInWithEmail} onVerify={auth.verifyCode} />
+          <AuthSheet open={authOpen} reason={authReason} onClose={() => setAuthOpen(false)} onSignIn={auth.signIn} onSignUp={auth.signUp} />
           <ProfileSheet
             open={profileOpen}
             profile={auth.profile}
             onboarding={onboarding}
             onClose={() => setProfileOpen(false)}
             onSave={auth.saveProfile}
+            onChangePassword={auth.changePassword}
             onSignOut={signOut}
           />
         </>
