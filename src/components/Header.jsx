@@ -9,6 +9,7 @@ export default function Header({ filters = [], filter, onFilter, onRecommend, sh
         {/* secciones: canciones sueltas o discos enteros */}
         <NavLink to="/" end className={({ isActive }) => `section ${isActive ? 'on' : ''}`}>Canciones</NavLink>
         <NavLink to="/discos" className={({ isActive }) => `section ${isActive ? 'on' : ''}`}>Discos</NavLink>
+        <NavLink to="/grupos" className={({ isActive }) => `section ${isActive ? 'on' : ''}`}>Grupos</NavLink>
         {filters.length > 0 && <span className="filters-sep" aria-hidden="true" />}
         {filters.map((c) => (
           <button key={c} className={`filter ${c === filter ? 'on' : ''}`} onClick={() => onFilter(c)}>

@@ -78,14 +78,19 @@ export default function App() {
   const navigate = useNavigate()
   const deUser = searchParams.get('de')             // "?de=felipe": escuchar las recomendaciones de felipe
   const startAt = searchParams.get('r')             // "&r=<id>": empezar por esa recomendación
+  const groupSlug = searchParams.get('grupo')       // "?grupo=rock-nacional": escuchar ese grupo
+  const { memberships } = account
 
   // nombres de las comunidades: de la base si hay backend; si no, los de ejemplo
   const communities = useMemo(() => (hasBackend && groups.length ? groups.map((g) => g.name) : COMMUNITIES), [groups])
-  // filtros del header: "Siguiendo" solo si entraste; con "?de=" se suma un filtro de esa persona
+  // filtros del header: "Siguiendo" solo si entraste; los grupos: si estás en alguno, solo los tuyos;
+  // con "?de=" se suma un filtro de esa persona, y si el filtro elegido no está en la lista, también
   const filters = useMemo(() => {
-    const base = ['Todas', ...(auth.userId ? [FOLLOWING] : []), ...communities]
+    const mine = hasBackend ? groups.filter((g) => memberships.isMember(g.id)).map((g) => g.name) : []
+    const base = ['Todas', ...(auth.userId ? [FOLLOWING] : []), ...(mine.length ? mine : communities)]
+    if (filter !== 'Todas' && filter !== FOLLOWING && !base.includes(filter)) base.push(filter)
     return deUser ? [`@${deUser}`, ...base] : base
-  }, [auth.userId, communities, deUser])
+  }, [auth.userId, communities, deUser, groups, memberships, filter])
 
   const stageRef = useRef(null)
   const appRef = useRef(null)
@@ -218,6 +223,22 @@ export default function App() {
     showToast(firstHeard === 0 ? 'Ya escuchaste todo lo que hay. Volvemos a pasar las mejores' : 'Ya escuchaste todo lo nuevo. Ahora vuelven las que ya escuchaste')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index, firstHeard, current?.id])
+
+  // "?grupo=slug": filtrar por ese grupo (y empezar por "&r=" si viene)
+  useEffect(() => {
+    if (!groupSlug || status !== 'ready' || !order) return
+    const g = groups.find((x) => x.slug === groupSlug)
+    if (g) {
+      const items = feed.filter((r) => r.community === g.name)
+      if (items.length) {
+        setFilter(g.name)
+        const i = startAt ? items.findIndex((r) => r.id === startAt) : 0
+        setIndex(Math.max(0, i))
+      } else showToast('Todavía no hay canciones en ese grupo')
+    }
+    setSearchParams({}, { replace: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [groupSlug, status, order, groups])
 
   // a quién seguís (para el filtro "Siguiendo")
   useEffect(() => {
@@ -374,6 +395,7 @@ export default function App() {
       navigate('/discos')
       return
     }
+    memberships.refresh() // al publicar en un grupo, quedás como miembro
     // la primera recomendación real reemplaza a los ejemplos; la nueva va primera en el feed
     setRecs((prev) => [published, ...prev.filter((r) => !(hasBackend && r.example))])
     setOrder((o) => (o ? [published.id, ...o] : o))

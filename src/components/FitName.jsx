@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
  * Nombre de usuario grande, en una sola línea, que ocupa el ancho disponible sin salirse.
  * El "@" va chiquito y apagado arriba, para que no se pise con el resto.
  */
-export default function FitName({ name, max = 150, min = 30 }) {
+export default function FitName({ name, max = 150, min = 30, prefix = '@' }) {
   const boxRef = useRef(null)
   const textRef = useRef(null)
   const [size, setSize] = useState(max)
@@ -29,8 +29,8 @@ export default function FitName({ name, max = 150, min = 30 }) {
   }, [name, max, min])
 
   return (
-    <h1 className="profile-name" ref={boxRef} aria-label={`@${name}`}>
-      <span className="pn-at" aria-hidden="true">@</span>
+    <h1 className="profile-name" ref={boxRef} aria-label={`${prefix === '@' ? '@' : ''}${name}`}>
+      <span className="pn-at" aria-hidden="true">{prefix}</span>
       <span className="pn-text" ref={textRef} style={{ fontSize: size }} aria-hidden="true">{name}</span>
     </h1>
   )

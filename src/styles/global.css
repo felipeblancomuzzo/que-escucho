@@ -654,3 +654,67 @@ a.logo { color: inherit; text-decoration: none; }
   position: absolute; top: 6px; left: 0; font-size: 9.5px; font-weight: 800; letter-spacing: 1.4px; text-transform: uppercase;
   color: var(--bg); background: var(--accent); border-radius: 999px; padding: 4px 9px; transform: rotate(-4deg);
 }
+
+/* =====================================================================
+   GRUPOS (etapa 6)
+   ===================================================================== */
+.groups { position: relative; z-index: 2; max-width: 920px; margin: 0 auto; padding: clamp(28px, 7vh, 80px) 0 90px; }
+.groups-title {
+  font-family: 'Anton', sans-serif; font-weight: 400; text-transform: uppercase; color: var(--accent);
+  font-size: clamp(80px, 16vw, 200px); line-height: 0.86; margin-top: 10px;
+  transform: scaleY(var(--stretch)); transform-origin: top left; margin-bottom: calc((var(--stretch) - 1) * 0.86em);
+}
+.groups-sub { margin-top: 30px; font-size: 15px; color: var(--muted); max-width: 52ch; }
+.group-form { margin-top: 26px; max-width: 520px; padding: 22px; border: 1px solid var(--ink); border-radius: 18px; }
+.group-form textarea { resize: vertical; font: inherit; }
+
+.group-list { list-style: none; margin-top: 40px; border-top: 1px solid var(--line); }
+.group-row {
+  display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 18px;
+  padding: 22px 4px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none;
+  transition: background 0.25s, padding 0.35s var(--ease);
+}
+.group-row:hover { background: color-mix(in srgb, var(--g) 7%, transparent); padding-left: 12px; }
+.gr-n { font-size: 11px; font-weight: 700; letter-spacing: 1px; color: var(--muted); font-variant-numeric: tabular-nums; align-self: start; padding-top: 8px; }
+.gr-main { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.gr-name {
+  font-family: 'Anton', sans-serif; text-transform: uppercase; color: var(--g); font-size: clamp(28px, 4vw, 44px); line-height: 0.95;
+  transform: scaleY(1.2); transform-origin: top left; margin-bottom: 0.15em; overflow-wrap: anywhere;
+}
+.gr-desc { font-size: 14px; color: var(--ink); }
+.gr-meta { font-size: 11px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); }
+
+.pill.join { white-space: nowrap; min-width: 128px; justify-content: center; }
+.pill.join.in .j-off { display: none; }
+.pill.join.in:hover .j-on { display: none; }
+.pill.join.in:hover .j-off { display: inline; }
+.pill.join.in:hover { border-color: var(--accent); color: var(--accent); }
+
+.crumb { color: inherit; text-decoration: none; border-bottom: 1px solid currentColor; }
+.crumb:hover { color: var(--accent); }
+.person-role { font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: var(--accent); }
+
+/* las tapas del grupo, apiladas a medio salir por la izquierda */
+.group-stack { position: fixed; left: 0; top: 52%; width: min(80vh, 46vw); aspect-ratio: 1; transform: translate(-50%, -50%); z-index: 1; pointer-events: none; }
+.gs-disc {
+  position: absolute; inset: 0; border-radius: 50%; overflow: hidden; background: #1c1c1a;
+  transform: translateY(calc(var(--i) * -9%)) rotate(calc(var(--i) * -16deg)) scale(calc(1 - var(--i) * 0.1));
+  z-index: calc(3 - var(--i)); box-shadow: 0 30px 60px -24px rgba(30, 20, 10, 0.45);
+  animation: gs-in 0.9s var(--ease) both; animation-delay: calc(var(--i) * 120ms);
+}
+.gs-disc img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gs-disc::after {
+  content: ''; position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(circle, var(--bg) 0 2%, transparent 2.3%), repeating-radial-gradient(circle, transparent 0 3px, rgba(255,255,255,0.05) 3px 4px);
+}
+.gs-empty { background: repeating-radial-gradient(circle, #1c1c1a 0 5px, #2a2a27 5px 6px); }
+@keyframes gs-in { from { opacity: 0; translate: -20% 0; } to { opacity: 1; translate: 0 0; } }
+
+@media (max-width: 760px) {
+  .groups { padding: 28px 0 70px; }
+  .group-row { grid-template-columns: 28px minmax(0, 1fr); }
+  .group-row .pill.join { grid-column: 2; justify-self: start; min-width: 0; }
+  .group-stack { position: absolute; width: 62vw; top: calc(130px + 31vw); }
+}
+/* los títulos estirados (scaleY) no deben tapar los botones de abajo al tocarlos */
+.pn-text, .at-line, .groups-title, .album-artist { pointer-events: none; }

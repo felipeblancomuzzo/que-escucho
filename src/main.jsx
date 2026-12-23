@@ -4,6 +4,8 @@ import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-
 import App from './App.jsx'
 import ProfilePage from './pages/ProfilePage.jsx'
 import DiscosPage from './pages/DiscosPage.jsx'
+import GroupsPage from './pages/GroupsPage.jsx'
+import GroupPage from './pages/GroupPage.jsx'
 import { AccountProvider } from './context/AccountContext.jsx'
 import './styles/global.css'
 
@@ -21,6 +23,8 @@ createRoot(document.getElementById('root')).render(
         <Routes>
           <Route path="/" element={<App />} />
           <Route path="/discos" element={<DiscosPage />} />
+          <Route path="/grupos" element={<GroupsPage />} />
+          <Route path="/grupos/:slug" element={<GroupPage />} />
           <Route path="/:handle" element={<HandleRoute />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
