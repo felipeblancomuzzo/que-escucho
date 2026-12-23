@@ -20,6 +20,8 @@ function splitInTwo(text) {
   return [words.slice(0, best).join(' '), words.slice(best).join(' ')]
 }
 
+const STAGGER = 0.14 // cuánto se corre (como mínimo) el renglón de abajo, en proporción al ancho
+
 function fit(text, width) {
   if (!text || !width) return { lines: [text], size: 60 }
   const isMobile = window.innerWidth < 760
@@ -30,7 +32,10 @@ function fit(text, width) {
   let size = (100 * width) / measure(text)
   if (size < maxSize * 0.45 && text.includes(' ')) {
     lines = splitInTwo(text)
-    size = (100 * width) / Math.max(...lines.map(measure))
+    // en dos renglones, el de abajo va corrido a la derecha (como en un póster):
+    // le dejamos al menos un STAGGER del ancho libre a su izquierda
+    const [w1, w2] = lines.map(measure)
+    size = Math.min((100 * width) / w1, (100 * width * (1 - STAGGER)) / w2)
   }
   return { lines, size: Math.min(size * 0.98, maxSize) }
 }
@@ -127,7 +132,7 @@ export default function SongTitle({ text, art }) {
   return (
     <h1
       ref={ref}
-      className={`title ${phase === 'out' ? 'out' : ''} ${shownArt ? 'has-art' : ''}`}
+      className={`title ${phase === 'out' ? 'out' : ''} ${shownArt ? 'has-art' : ''} ${layout.lines.length > 1 ? 'two' : ''}`}
       style={{ fontSize: layout.size, '--art': shownArt ? `url("${bigArt(shownArt)}")` : 'none' }}
     >
       {layout.lines.map((line, li) => (

@@ -777,3 +777,18 @@ a.logo { color: inherit; text-decoration: none; }
 .pass-row .input { padding-right: 70px; }
 .show-pass { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); }
 .password-field { margin-top: 30px; padding-top: 22px; border-top: 1px solid var(--line); }
+
+/* ---------- Títulos en dos renglones: el de abajo corrido a la derecha y con más aire ---------- */
+.title.two .ln:last-child,
+.album-title.two .at-line:last-child { margin-left: auto; }
+.title.two .ln:first-child { margin-bottom: calc((var(--stretch) - 1) * 0.86em + 0.08em); }
+.album-title.two .at-line:first-child { margin-bottom: calc((var(--stretch) - 1) * 0.86em + 0.08em); }
+
+/* ---------- Perfil y grupo en el celular: sin el disco grande al costado ---------- */
+.profile-mini { display: none; }
+@media (max-width: 760px) {
+  .profile-disc, .group-stack { display: none; }
+  .profile { padding-top: 28px; }
+  .profile-mini { display: block; width: 64px; height: 64px; margin-bottom: 14px; animation: pd-spin 14s linear infinite; }
+  .profile-mini .avatar { width: 100%; height: 100%; }
+}
