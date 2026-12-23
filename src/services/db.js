@@ -352,3 +352,98 @@ export async function fetchHeardIds(userId, minMs = 10000) {
   if (error) throw error
   return new Set(data.filter((p) => p.completed || p.listened_ms >= minMs).map((p) => p.recommendation_id))
 }
+
+// ---------- Grupos (etapa 6) ----------
+
+const toGroup = (g) => ({
+  id: g.id,
+  slug: g.slug,
+  name: g.name,
+  description: g.description || '',
+  isPublic: g.is_public,
+  createdBy: g.created_by,
+  createdAt: g.created_at,
+  members: g.group_members?.[0]?.count ?? 0,
+  recs: (g.recommendations?.[0]?.count ?? 0) + (g.album_recommendations?.[0]?.count ?? 0),
+})
+
+/** Todos los grupos que podés ver, con cuántos miembros y recomendaciones tienen */
+export async function fetchGroupsWithCounts() {
+  const { data, error } = await supabase
+    .from('groups')
+    .select('*, group_members(count), recommendations(count), album_recommendations(count)')
+    .order('created_at', { ascending: true })
+  if (error) throw error
+  return data.map(toGroup)
+}
+
+export async function fetchGroupBySlug(slug) {
+  const { data, error } = await supabase
+    .from('groups')
+    .select('*, group_members(count), recommendations(count), album_recommendations(count)')
+    .eq('slug', slug)
+    .maybeSingle()
+  if (error) throw error
+  return data && toGroup(data)
+}
+
+/** Los grupos en los que estás: { groupId: 'admin' | 'member' } */
+export async function fetchMyMemberships(userId) {
+  const { data, error } = await supabase.from('group_members').select('group_id, role').eq('user_id', userId)
+  if (error) throw error
+  return Object.fromEntries(data.map((m) => [m.group_id, m.role]))
+}
+
+export async function joinGroup(groupId, userId) {
+  const { error } = await supabase
+    .from('group_members')
+    .upsert({ group_id: groupId, user_id: userId }, { onConflict: 'group_id,user_id', ignoreDuplicates: true })
+  if (error) throw error
+}
+
+export async function leaveGroup(groupId, userId) {
+  const { error } = await supabase.from('group_members').delete().eq('group_id', groupId).eq('user_id', userId)
+  if (error) throw error
+}
+
+// "Rock de los 80!" → "rock-de-los-80"
+export function slugify(name) {
+  return name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40)
+}
+
+/** Crea un grupo público (quien lo crea queda como admin). Si el nombre ya existe, avisa con code 23505. */
+export async function createGroup({ name, description, userId }) {
+  const slug = slugify(name)
+  if (slug.length < 3) throw Object.assign(new Error('Nombre muy corto'), { code: 'short' })
+  const { data, error } = await supabase
+    .from('groups')
+    .insert({ slug, name: name.trim(), description: description?.trim() || null, created_by: userId, is_public: true })
+    .select('*')
+    .single()
+  if (error) throw error
+  return toGroup({ ...data, group_members: [{ count: 1 }] })
+}
+
+export async function fetchGroupMembers(groupId) {
+  const { data, error } = await supabase
+    .from('group_members')
+    .select('role, joined_at, profile:profiles!group_members_user_id_fkey(id, username, display_name, avatar)')
+    .eq('group_id', groupId)
+    .order('joined_at', { ascending: true })
+    .limit(200)
+  if (error) throw error
+  return data.filter((m) => m.profile).map((m) => ({ ...m.profile, role: m.role }))
+}
+
+/** Lo recomendado en un grupo (canciones y discos), de lo más nuevo a lo más viejo */
+export async function fetchGroupRecommendations(groupId, limit = 60) {
+  const [songs, albums] = await Promise.all([
+    supabase.from('recommendation_cards').select('*').eq('group_id', groupId).order('created_at', { ascending: false }).limit(limit),
+    supabase.from('album_cards').select('*').eq('group_id', groupId).order('created_at', { ascending: false }).limit(limit),
+  ])
+  if (songs.error) throw songs.error
+  if (albums.error) throw albums.error
+  return [...songs.data.map(toRec), ...albums.data.map(toAlbumRec)]
+    .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)).slice(0, limit)
+}

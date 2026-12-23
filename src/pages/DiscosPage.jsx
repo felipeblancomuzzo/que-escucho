@@ -282,6 +282,7 @@ export default function DiscosPage() {
       return
     }
     if (!hasBackend) saveDemo(ALBUMS_KEY, published)
+    account.memberships.refresh() // al publicar en un grupo, quedás como miembro
     setAlbums((prev) => [published, ...prev.filter((a) => !(hasBackend && a.example))])
     setFilter(ALL)
     setIndex(0)

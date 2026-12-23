@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import Header from '../components/Header'
 import Avatar from '../components/Avatar'
+import { PersonList, RecCard } from '../components/Cards'
 import FitName from '../components/FitName'
 import { findAvatar } from '../data/avatars'
 import { hasBackend } from '../lib/supabase'
@@ -27,38 +28,6 @@ function usePageColors(avatarId) {
     root.setProperty('--ink', '#1c1c1a')
     root.setProperty('--accent', findAvatar(avatarId).accent)
   }, [avatarId])
-}
-
-// tarjeta de una canción o un disco (en las recomendaciones y en "me gustan")
-function RecCard({ rec, onOpen }) {
-  const album = rec.kind === 'album'
-  return (
-    <button className={`rec-card ${album ? 'is-album' : ''}`} onClick={onOpen}>
-      <span className="rc-disc"><img src={rec.art} alt="" loading="lazy" /></span>
-      {album && <span className="rc-kind">Disco</span>}
-      <span className="rc-title">{rec.title}</span>
-      <span className="rc-artist">{rec.artist}</span>
-      <span className="rc-note">“{rec.note}”</span>
-    </button>
-  )
-}
-
-function PersonList({ people, empty }) {
-  if (!people) return <p className="profile-empty">Cargando…</p>
-  if (!people.length) return <p className="profile-empty">{empty}</p>
-  return (
-    <ul className="people">
-      {people.map((p) => (
-        <li key={p.id}>
-          <Link to={`/@${p.username}`} className="person">
-            <Avatar id={p.avatar} size={44} />
-            <span className="person-name">@{p.username}</span>
-            {p.display_name && <span className="person-real">{p.display_name}</span>}
-          </Link>
-        </li>
-      ))}
-    </ul>
-  )
 }
 
 /** Página de perfil (/@usuario): su disco, sus números, seguir y sus recomendaciones */
