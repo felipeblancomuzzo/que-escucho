@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { useNavigate } from 'react-router-dom'
 import { hasBackend } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth'
+import { useLikes } from '../hooks/useLikes'
 import AuthSheet from '../components/AuthSheet'
 import ProfileSheet from '../components/ProfileSheet'
 import Toast from '../components/Toast'
@@ -14,6 +15,7 @@ const AccountContext = createContext(null)
  */
 export function AccountProvider({ children }) {
   const auth = useAuth()
+  const likes = useLikes(auth.userId)
   const navigate = useNavigate()
   const [authOpen, setAuthOpen] = useState(false)
   const [authReason, setAuthReason] = useState('')
@@ -74,7 +76,7 @@ export function AccountProvider({ children }) {
   // apenas entrás (con el código o con el link), el panel de entrar se cierra solo
   useEffect(() => { if (auth.userId) setAuthOpen(false) }, [auth.userId])
 
-  const value = { auth, onboarding, sheetsOpen, openAuth, openAccount, openProfileEditor, requireAccount, signOut, showToast }
+  const value = { auth, likes, onboarding, sheetsOpen, openAuth, openAccount, openProfileEditor, requireAccount, signOut, showToast }
 
   return (
     <AccountContext.Provider value={value}>

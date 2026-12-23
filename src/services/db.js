@@ -22,6 +22,7 @@ export function toRec(c) {
     avatar: c.avatar,
     likeCount: c.like_count,
     timesRecommended: c.times_recommended,
+    createdAt: c.created_at,
   }
 }
 
@@ -133,12 +134,15 @@ export async function fetchRecommendationsByUser(userId, limit = 100) {
 // Cuántas recomendaciones, seguidores y seguidos tiene alguien (sin traer las filas)
 export async function fetchProfileStats(userId) {
   const count = (query) => query.then(({ count: c, error }) => { if (error) throw error; return c ?? 0 })
-  const [recommendations, followers, following] = await Promise.all([
+  const [songs, albums, followers, following, likes, albumLikes] = await Promise.all([
     count(supabase.from('recommendations').select('id', { count: 'exact', head: true }).eq('user_id', userId)),
+    count(supabase.from('album_recommendations').select('id', { count: 'exact', head: true }).eq('user_id', userId)),
     count(supabase.from('follows').select('follower_id', { count: 'exact', head: true }).eq('following_id', userId)),
     count(supabase.from('follows').select('following_id', { count: 'exact', head: true }).eq('follower_id', userId)),
+    count(supabase.from('likes').select('recommendation_id', { count: 'exact', head: true }).eq('user_id', userId)),
+    count(supabase.from('album_likes').select('album_recommendation_id', { count: 'exact', head: true }).eq('user_id', userId)),
   ])
-  return { recommendations, followers, following }
+  return { recommendations: songs + albums, followers, following, likes: likes + albumLikes }
 }
 
 export async function isFollowing(followerId, followingId) {
@@ -206,6 +210,7 @@ export function toAlbumRec(c) {
     art: c.art_url,
     thumb: c.art_url?.replace('600x600bb', '100x100bb'),
     trackCount: c.track_count,
+    likeCount: c.like_count ?? 0,
     favoriteTrackId: c.favorite_track_id,
     favoriteTrackTitle: c.favorite_track_title,
     note: c.note,
@@ -216,6 +221,7 @@ export function toAlbumRec(c) {
     user: `@${c.username}`,
     avatar: c.avatar,
     timesRecommended: c.times_recommended,
+    createdAt: c.created_at,
   }
 }
 
@@ -270,4 +276,65 @@ export async function publishAlbumRecommendation({ userId, album, note, moment, 
   const { data: card, error: cardError } = await supabase.from('album_cards').select('*').eq('id', data.id).single()
   if (cardError) throw cardError
   return toAlbumRec(card)
+}
+
+export async function fetchAlbumRecommendationsByUser(userId, limit = 100) {
+  const { data, error } = await supabase
+    .from('album_cards')
+    .select('*')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(limit)
+  if (error) throw error
+  return data.map(toAlbumRec)
+}
+
+// ---------- Likes (etapa 4) ----------
+// kind: 'song' (tabla likes) o 'album' (tabla album_likes)
+const LIKE_TABLES = {
+  song: { table: 'likes', column: 'recommendation_id', view: 'recommendation_cards', map: toRec },
+  album: { table: 'album_likes', column: 'album_recommendation_id', view: 'album_cards', map: toAlbumRec },
+}
+
+/** Lo que te gusta a vos: ids de canciones y de discos */
+export async function fetchMyLikes(userId) {
+  const ids = async (kind) => {
+    const { table, column } = LIKE_TABLES[kind]
+    const { data, error } = await supabase.from(table).select(column).eq('user_id', userId).limit(2000)
+    if (error) throw error
+    return data.map((r) => r[column])
+  }
+  const [songs, albums] = await Promise.all([ids('song'), ids('album')])
+  return { songs, albums }
+}
+
+export async function like(kind, userId, recId) {
+  const { table, column } = LIKE_TABLES[kind]
+  const { error } = await supabase.from(table).upsert({ user_id: userId, [column]: recId }, { onConflict: `user_id,${column}`, ignoreDuplicates: true })
+  if (error) throw error
+}
+
+export async function unlike(kind, userId, recId) {
+  const { table, column } = LIKE_TABLES[kind]
+  const { error } = await supabase.from(table).delete().eq('user_id', userId).eq(column, recId)
+  if (error) throw error
+}
+
+/** Las canciones y discos que le gustan a alguien, del like más nuevo al más viejo */
+export async function fetchLikedByUser(userId, limit = 60) {
+  const load = async (kind) => {
+    const { table, column, view, map } = LIKE_TABLES[kind]
+    const { data: rows, error } = await supabase
+      .from(table).select(`${column}, created_at`).eq('user_id', userId)
+      .order('created_at', { ascending: false }).limit(limit)
+    if (error) throw error
+    if (!rows.length) return []
+    const { data: cards, error: cardsError } = await supabase.from(view).select('*').in('id', rows.map((r) => r[column]))
+    if (cardsError) throw cardsError
+    const byId = new Map(cards.map((c) => [c.id, map(c)]))
+    // las que ya no se pueden ver (borradas, o de un grupo privado) se saltean
+    return rows.filter((r) => byId.has(r[column])).map((r) => ({ ...byId.get(r[column]), likedAt: r.created_at }))
+  }
+  const [songs, albums] = await Promise.all([load('song'), load('album')])
+  return [...songs, ...albums].sort((a, b) => (a.likedAt < b.likedAt ? 1 : -1)).slice(0, limit)
 }
