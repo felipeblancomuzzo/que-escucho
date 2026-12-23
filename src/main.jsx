@@ -6,6 +6,7 @@ import ProfilePage from './pages/ProfilePage.jsx'
 import DiscosPage from './pages/DiscosPage.jsx'
 import GroupsPage from './pages/GroupsPage.jsx'
 import GroupPage from './pages/GroupPage.jsx'
+import RankingPage from './pages/RankingPage.jsx'
 import { AccountProvider } from './context/AccountContext.jsx'
 import './styles/global.css'
 
@@ -25,6 +26,7 @@ createRoot(document.getElementById('root')).render(
           <Route path="/discos" element={<DiscosPage />} />
           <Route path="/grupos" element={<GroupsPage />} />
           <Route path="/grupos/:slug" element={<GroupPage />} />
+          <Route path="/ranking" element={<RankingPage />} />
           <Route path="/:handle" element={<HandleRoute />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
